@@ -3,14 +3,15 @@
 #include <uuid.h>
 
 #include <cassert>
-#include <memory>
 #include <optional>
 #include <utility>
 
+#include "circuit_solver/arena.h"
 #include "circuit_solver/branch.h"
 #include "circuit_solver/proto.h"
 #include "circuit_solver/vertex.h"
 
+using circuitsolver::Arena;
 using circuitsolver::branch::BranchConnections;
 using circuitsolver::branch::CurrentSource;
 using circuitsolver::branch::IdealDiode;
@@ -24,10 +25,7 @@ using circuitsolver::branch::ZenerDiodeParameters;
 
 using namespace circuitsolver::edge;
 
-Edge::Edge(uuids::uuid id, std::unique_ptr<Branch> branch)
-    : id(id), branch(std::move(branch)) {}
-
-Edge::Edge(const Edge& other) : id(other.id), branch(other.branch->copy()) {}
+Edge::Edge(uuids::uuid id, Branch* branch) : id(id), branch(branch) {}
 
 auto Edge::getId() const -> uuids::uuid { return id; };
 auto Edge::getFrom() const -> Vertex { return branch->getFrom(); };
@@ -48,39 +46,39 @@ void Edge::toProto(proto::Edge* proto) {
 }
 
 inline auto parseCurrentSource(const proto::Edge& proto, const Vertex& from,
-                               const Vertex& to)
-    -> std::unique_ptr<CurrentSource> {
+                               const Vertex& to, Arena& arena)
+    -> CurrentSource* {
   assert(proto.specific_branch_case() == proto::Edge::kCurrentSource);
-  Expression current{};
+  Expression current{arena};
   if (proto.has_current()) {
     current = proto.current();
   }
-  return std::make_unique<CurrentSource>(
-      BranchConnections{.from = from, .to = to}, current);
+  return arena.create<CurrentSource>(BranchConnections{.from = from, .to = to},
+                                     current);
 }
 
 inline auto parseIdealDiode(const proto::Edge& proto, const Vertex& from,
-                            const Vertex& to) {
+                            const Vertex& to, Arena& arena) -> IdealDiode* {
   assert(proto.specific_branch_case() == proto::Edge::kIdealDiode);
-  Expression current{};
-  Expression voltage{};
+  Expression current{arena};
+  Expression voltage{arena};
   if (proto.has_current()) {
     current = proto.current();
   }
   if (proto.ideal_diode().has_voltage()) {
     voltage = proto.ideal_diode().voltage();
   }
-  return std::make_unique<IdealDiode>(
+  return arena.create<IdealDiode>(
       BranchConnections{.from = from, .to = to},
       IdealDiodeParameters{.voltage = voltage, .current = current});
 }
 
 inline auto parseRealDiode(const proto::Edge& proto, const Vertex& from,
-                           const Vertex& to) -> std::unique_ptr<RealDiode> {
+                           const Vertex& to, Arena& arena) -> RealDiode* {
   assert(proto.specific_branch_case() == proto::Edge::kRealDiode);
-  Expression i0{};
-  Expression n{};
-  Expression vt{};
+  Expression i0{arena};
+  Expression n{arena};
+  Expression vt{arena};
   if (proto.real_diode().has_i0()) {
     i0 = proto.real_diode().i0();
   }
@@ -90,13 +88,13 @@ inline auto parseRealDiode(const proto::Edge& proto, const Vertex& from,
   if (proto.real_diode().has_vt()) {
     vt = proto.real_diode().vt();
   }
-  return std::make_unique<RealDiode>(
+  return arena.create<RealDiode>(
       BranchConnections{.from = from, .to = to},
       RealDiodeParameters{.i0 = i0, .n = n, .vt = vt});
 }
 
-auto Edge::fromProto(const proto::Edge& proto, const VertexMap& vertices)
-    -> std::optional<Edge> {
+auto Edge::fromProto(const proto::Edge& proto, const VertexMap& vertices,
+                     Arena& arena) -> std::optional<Edge> {
   if (!proto.has_from_id() || !proto.has_to_id() || !proto.has_id()) {
     return std::nullopt;
   }
@@ -113,44 +111,44 @@ auto Edge::fromProto(const proto::Edge& proto, const VertexMap& vertices)
   uuids::uuid fromId = optionalFromId.value();
   uuids::uuid toId = optionalToId.value();
 
-  std::unique_ptr<Branch> newBranch;
+  Branch* newBranch = nullptr;
   const Vertex& from = *vertices.at(fromId);
   const Vertex& to = *vertices.at(toId);
   switch (proto.specific_branch_case()) {
     case proto::Edge::kCurrentSource: {
-      newBranch = parseCurrentSource(proto, from, to);
+      newBranch = parseCurrentSource(proto, from, to, arena);
       break;
     }
     case proto::Edge::kIdealDiode: {
-      newBranch = parseIdealDiode(proto, from, to);
+      newBranch = parseIdealDiode(proto, from, to, arena);
       break;
     }
     case proto::Edge::kRealDiode: {
-      newBranch = parseRealDiode(proto, from, to);
+      newBranch = parseRealDiode(proto, from, to, arena);
       break;
     }
     case proto::Edge::kResistor: {
-      Expression resistance;
+      Expression resistance{arena};
       if (proto.resistor().has_resistance()) {
         resistance = proto.resistor().resistance();
       }
-      newBranch = std::make_unique<Resistor>(
+      newBranch = arena.create<Resistor>(
           BranchConnections{.from = from, .to = to}, resistance);
       break;
     }
     case proto::Edge::kVoltageSource: {
-      Expression voltage;
+      Expression voltage{arena};
       if (proto.voltage_source().has_voltage()) {
         voltage = proto.voltage_source().voltage();
       }
-      newBranch = std::make_unique<VoltageSource>(
+      newBranch = arena.create<VoltageSource>(
           BranchConnections{.from = from, .to = to}, voltage);
       break;
     }
     case proto::Edge::kZenerDiode: {
-      Expression izt;
-      Expression rzt;
-      Expression vzt;
+      Expression izt{arena};
+      Expression rzt{arena};
+      Expression vzt{arena};
       if (proto.zener_diode().has_izt()) {
         izt = proto.zener_diode().izt();
       }
@@ -160,7 +158,7 @@ auto Edge::fromProto(const proto::Edge& proto, const VertexMap& vertices)
       if (proto.zener_diode().has_vzt()) {
         vzt = proto.zener_diode().vzt();
       }
-      newBranch = std::make_unique<ZenerDiode>(
+      newBranch = arena.create<ZenerDiode>(
           BranchConnections{.from = from, .to = to},
           ZenerDiodeParameters{.izt = izt, .rzt = rzt, .vzt = vzt});
       break;
@@ -168,5 +166,5 @@ auto Edge::fromProto(const proto::Edge& proto, const VertexMap& vertices)
     case proto::Edge::SPECIFIC_BRANCH_NOT_SET:
       return std::nullopt;
   }
-  return Edge(id, std::move(newBranch));
+  return Edge(id, newBranch);
 }

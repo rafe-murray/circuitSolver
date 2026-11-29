@@ -93,12 +93,22 @@ const char* getErrorMessage(circuitsolver_error_t errorNumber);
 #include <string>
 #include <string_view>
 
+#include "circuit_solver/arena.h"
 #include "circuit_solver/errors.h"
 #include "circuit_solver/proto.h"
 
 namespace circuitsolver {
 using errors::Error;
 /// Solve a circuit
+///
+/// @param input the circuit to solve
+/// @param arena the arena to allocate the intermediate state of the request in
+/// @return the solved circuit or an error. The solved circuit is not allocated
+/// in `arena`
+auto solveCircuit(const proto::CircuitGraph& input, Arena& arena)
+    -> std::expected<proto::CircuitGraph, Error>;
+
+/// Solve a circuit, allocating its intermediate state in a new `Arena`
 ///
 /// @param input the circuit to solve
 /// @return the solved circuit or an error

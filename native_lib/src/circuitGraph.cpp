@@ -13,12 +13,12 @@
 #include <functional>
 #include <iostream>
 #include <memory>
-#include <optional>
 #include <ostream>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "circuit_solver/arena.h"
 #include "circuit_solver/config.h"
 #include "circuit_solver/edge.h"
 #include "circuit_solver/errors.h"
@@ -27,6 +27,7 @@
 #include "circuit_solver/solver.h"
 #include "circuit_solver/vertex.h"
 
+using circuitsolver::Arena;
 using circuitsolver::constants::solutionCostThreshold;
 using circuitsolver::constants::unknownSeedStdDeviation;
 using circuitsolver::errors::Error;
@@ -47,6 +48,10 @@ using circuitsolver::expression::Expression;
  */
 
 using namespace circuitsolver::circuitgraph;
+
+CircuitGraph::CircuitGraph(Arena& arena)
+    : arena(arena), adjacencyList(&arena), vertices(&arena), edges(&arena) {}
+
 // TODO: fix case of no discontinuities
 auto CircuitGraph::solveCircuit()
     -> std::expected<std::reference_wrapper<CircuitGraph>, Error> {
@@ -80,7 +85,7 @@ auto CircuitGraph::getExpressions() -> std::vector<Expression> {
 }
 
 auto CircuitGraph::getNodeCurrents(const Vertex& node) -> Expression {
-  Expression nodeCurrents = 0;
+  Expression nodeCurrents{arena, 0.0};
   for (Edge& branch : getIncident(node)) {
     Expression current = branch.getCurrent();
     if (branch.getFrom() == node) {
@@ -105,33 +110,33 @@ auto CircuitGraph::hasEdge(const Edge& e) -> bool {
 auto CircuitGraph::addVertex(const Vertex& v) -> bool {
   // Only add the vertex if it doesn't already exist
   if (!hasVertex(v)) {
-    adjacencyList.insert_or_assign(v.getId(), std::vector<uuids::uuid>());
-    vertices.insert_or_assign(v.getId(), std::make_unique<Vertex>(v));
+    adjacencyList.try_emplace(v.getId());
+    vertices.insert_or_assign(v.getId(), arena.get().create<Vertex>(v));
     return true;
   }
   return false;
 }
 
-auto CircuitGraph::addEdge(std::unique_ptr<Edge> e) -> bool {
-  if (hasEdge(*e)) {
+auto CircuitGraph::addEdge(const Edge& e) -> bool {
+  if (hasEdge(e)) {
     return false;
   }
-  Vertex from = e->getFrom();
-  Vertex to = e->getTo();
+  Vertex from = e.getFrom();
+  Vertex to = e.getTo();
   if (!hasVertex(from) || !hasVertex(to)) {
     return false;
   }
 
   // Add the edge in both directions
-  adjacencyList.at(from.getId()).push_back(e->getId());
-  adjacencyList.at(to.getId()).push_back(e->getId());
-  edges.insert_or_assign(e->getId(), std::move(e));
+  adjacencyList.at(from.getId()).push_back(e.getId());
+  adjacencyList.at(to.getId()).push_back(e.getId());
+  edges.insert_or_assign(e.getId(), arena.get().create<Edge>(e));
   return true;
 }
 
 auto CircuitGraph::getIncident(const Vertex& v) -> std::vector<Edge> {
   std::vector<Edge> incidentEdges;
-  auto edgeIds = adjacencyList.at(v.getId());
+  const auto& edgeIds = adjacencyList.at(v.getId());
   incidentEdges.reserve(edgeIds.size());
   for (auto id : edgeIds) {
     incidentEdges.push_back(*edges.at(id));
@@ -213,23 +218,23 @@ auto CircuitGraph::toProto() const -> proto::CircuitGraph {
   }
   return proto;
 }
-auto CircuitGraph::fromProto(const proto::CircuitGraph& proto)
-    -> std::optional<std::unique_ptr<CircuitGraph>> {
-  auto cg = std::make_unique<CircuitGraph>();
+auto CircuitGraph::fromProto(const proto::CircuitGraph& proto, Arena& arena)
+    -> CircuitGraph* {
+  auto* cg = arena.create<CircuitGraph>(arena);
   for (const auto& protoVertex : proto.vertices()) {
-    if (auto vertex = Vertex::fromProto(protoVertex.second);
+    if (auto vertex = Vertex::fromProto(protoVertex.second, arena);
         vertex.has_value()) {
       cg->addVertex(vertex.value());
     } else {
-      return std::nullopt;
+      return nullptr;
     }
   }
   for (const auto& protoEdge : proto.edges()) {
-    if (auto edge = Edge::fromProto(protoEdge.second, cg->vertices);
+    if (auto edge = Edge::fromProto(protoEdge.second, cg->vertices, arena);
         edge.has_value()) {
-      cg->addEdge(std::make_unique<Edge>(std::move(edge.value())));
+      cg->addEdge(edge.value());
     } else {
-      return std::nullopt;
+      return nullptr;
     }
   }
   return cg;

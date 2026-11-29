@@ -84,11 +84,14 @@ auto GetMessageFromJsonFile(const char* filename) -> proto::CircuitGraph {
 }
 
 auto getUuidGenerator() -> uuids::uuid_random_generator {
-  std::random_device rd;
-  auto seed_data = std::array<int, std::mt19937::state_size>{};
-  std::ranges::generate(seed_data, std::ref(rd));
-  std::seed_seq seq(std::begin(seed_data), std::end(seed_data));
-  std::mt19937 generator(seq);
-  uuids::uuid_random_generator gen{generator};
-  return gen;
+  // uuid_random_generator doesn't own its engine, so it must outlive the
+  // returned generator
+  static std::mt19937 generator = [] {
+    std::random_device rd;
+    auto seed_data = std::array<int, std::mt19937::state_size>{};
+    std::ranges::generate(seed_data, std::ref(rd));
+    std::seed_seq seq(std::begin(seed_data), std::end(seed_data));
+    return std::mt19937{seq};
+  }();
+  return uuids::uuid_random_generator{generator};
 }

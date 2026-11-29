@@ -2,11 +2,12 @@
 
 #include <stduuid/uuid.h>
 
-#include <memory>
+#include <memory_resource>
 #include <optional>
 #include <string>
 #include <unordered_map>
 
+#include "circuit_solver/arena.h"
 #include "circuit_solver/expression.h"
 #include "circuit_solver/proto.h"
 
@@ -15,10 +16,9 @@ using circuitsolver::expression::Expression;
 // TODO: add a cpp file
 class Vertex {
  public:
-  Vertex(uuids::uuid id, double voltage) : id(id), voltage(voltage) {}
-  explicit Vertex(uuids::uuid id) : id(id) {}
-  // For maps
-  Vertex() = default;
+  Vertex(Arena& arena, uuids::uuid id, double voltage)
+      : id(id), voltage(arena, voltage) {}
+  Vertex(Arena& arena, uuids::uuid id) : id(id), voltage(arena) {}
   auto operator==(const Vertex& rhs) const -> bool { return id == rhs.id; }
   auto getVoltage() const -> Expression { return voltage; };
   auto getId() const -> uuids::uuid { return id; };
@@ -27,7 +27,8 @@ class Vertex {
     proto->set_id(idString);
     proto->set_voltage(voltage.evaluate());
   }
-  static auto fromProto(const proto::Vertex& proto) -> std::optional<Vertex> {
+  static auto fromProto(const proto::Vertex& proto, Arena& arena)
+      -> std::optional<Vertex> {
     if (!proto.has_id()) {
       return std::nullopt;
     }
@@ -38,14 +39,15 @@ class Vertex {
     }
     uuids::uuid id = optionalId.value();
     if (proto.has_voltage()) {
-      return Vertex(id, proto.voltage());
+      return Vertex(arena, id, proto.voltage());
     }
-    return Vertex(id);
+    return Vertex(arena, id);
   }
 
  private:
   uuids::uuid id;
   Expression voltage;
 };
-using VertexMap = std::unordered_map<uuids::uuid, std::unique_ptr<Vertex>>;
+/// Map of vertex id to a `Vertex` allocated in an `Arena`
+using VertexMap = std::pmr::unordered_map<uuids::uuid, Vertex*>;
 }  // namespace circuitsolver::vertex

@@ -6,46 +6,48 @@
 
 BinaryOpNode::BinaryOpNode(ExpressionNodePtr lhs, ExpressionNodePtr rhs,
                            BinaryOpNode::Op op)
-    : lhs(std::move(std::move(lhs))), rhs(std::move(std::move(rhs))), op(op) {}
+    : lhs(lhs), rhs(rhs), op(op) {}
 
-Condition::Condition(const ExpressionNodePtr& lhs, const ExpressionNodePtr& rhs,
-                     Condition::Op op) {
+Condition::Condition(circuitsolver::Arena& arena, ExpressionNodePtr lhs,
+                     ExpressionNodePtr rhs, Condition::Op op)
+    : arena(arena) {
   switch (op) {
     case Condition::Op::LT:
-      val = std::make_shared<BinaryOpNode>(rhs, lhs, BinaryOpNode::Op::SUB);
+      val = arena.create<BinaryOpNode>(rhs, lhs, BinaryOpNode::Op::SUB);
       includeZero = false;
       break;
     case Condition::Op::LEQ:
-      val = std::make_shared<BinaryOpNode>(rhs, lhs, BinaryOpNode::Op::SUB);
+      val = arena.create<BinaryOpNode>(rhs, lhs, BinaryOpNode::Op::SUB);
       includeZero = true;
       break;
     case Condition::Op::GEQ:
-      val = std::make_shared<BinaryOpNode>(lhs, rhs, BinaryOpNode::Op::SUB);
+      val = arena.create<BinaryOpNode>(lhs, rhs, BinaryOpNode::Op::SUB);
       includeZero = true;
       break;
     case Condition::Op::GT:
-      val = std::make_shared<BinaryOpNode>(lhs, rhs, BinaryOpNode::Op::SUB);
+      val = arena.create<BinaryOpNode>(lhs, rhs, BinaryOpNode::Op::SUB);
       includeZero = false;
       break;
   }
-  constraint = std::make_shared<VariableNode>();
+  constraint = arena.create<VariableNode>();
+  error = arena.create<BinaryOpNode>(val, constraint, BinaryOpNode::Op::SUB);
 }
 
 TernaryOpNode::TernaryOpNode(std::shared_ptr<const Condition> condition,
                              ExpressionNodePtr valIfTrue,
                              ExpressionNodePtr valIfFalse)
-    : condition(std::move(std::move(condition))),
-      valIfTrue(std::move(std::move(valIfTrue))),
-      valIfFalse(std::move(std::move(valIfFalse))) {}
+    : condition(std::move(condition)),
+      valIfTrue(valIfTrue),
+      valIfFalse(valIfFalse) {}
 UnaryOpNode::UnaryOpNode(ExpressionNodePtr operand, UnaryOpNode::Op op)
-    : operand(std::move(std::move(operand))), op(op) {}
+    : operand(operand), op(op) {}
 
 VariableNode::VariableNode() : value(1.0), known(false) {}
 VariableNode::VariableNode(double value) : value(value), known(true) {}
 
-auto Condition::getError() const -> std::shared_ptr<BinaryOpNode> {
-  return std::make_shared<BinaryOpNode>(val, constraint, BinaryOpNode::Op::SUB);
-}
+auto Condition::getError() const -> ExpressionNodePtr { return error; }
+
+auto Condition::getArena() const -> circuitsolver::Arena& { return arena; }
 
 auto Condition::getConstraint() const -> double* { return &constraint->value; }
 

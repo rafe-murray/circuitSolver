@@ -5,12 +5,12 @@
 
 #include <expected>
 #include <functional>
-#include <memory>
-#include <optional>
+#include <memory_resource>
 #include <ostream>
 #include <unordered_map>
 #include <vector>
 
+#include "circuit_solver/arena.h"
 #include "circuit_solver/edge.h"
 #include "circuit_solver/errors.h"
 #include "circuit_solver/expression.h"
@@ -38,10 +38,11 @@ class CircuitGraph {
   auto solveCircuit() -> std::expected<std::reference_wrapper<CircuitGraph>,
                                        circuitsolver::errors::Error>;
 
-  /**
-   * Creates a new graph instance
-   */
-  CircuitGraph() = default;
+  /// Creates a new graph instance
+  ///
+  /// @param arena the arena to allocate the graph's vertices, edges, and
+  /// bookkeeping in. It must outlive the graph
+  explicit CircuitGraph(Arena& arena);
 
   /**
    * Adds a vertex to the graph
@@ -59,16 +60,7 @@ class CircuitGraph {
    * @param e - the edge to add
    * @return true if the edge was not part of the graph before and now it is
    */
-  auto addEdge(std::unique_ptr<Edge> e) -> bool;
-
-  /**
-   * Adds an edge to the graph
-   * @param e - the edge to add
-   * @return true if the edge was not part of the graph before and now it is
-   */
-  auto addEdge(const Edge& e) -> bool {
-    return addEdge(std::make_unique<Edge>(e));
-  };
+  auto addEdge(const Edge& e) -> bool;
 
   /// Checks if an `Edge` is present in this graph
   /// @param e the edge to check
@@ -98,9 +90,11 @@ class CircuitGraph {
   /// Creates a `CircuitGraph` from a protobuf message
   ///
   /// @param proto the protobuf representation of the circuit
-  /// @return the circuit from the message or `std::nullopt`
-  static auto fromProto(const proto::CircuitGraph& proto)
-      -> std::optional<std::unique_ptr<CircuitGraph>>;
+  /// @param arena the arena to allocate the circuit in
+  /// @return the circuit from the message, owned by `arena`, or `nullptr` if
+  /// the message is invalid
+  static auto fromProto(const proto::CircuitGraph& proto, Arena& arena)
+      -> CircuitGraph*;
   /**
    * Compares two CircuitGraphs for equality.
    *
@@ -148,10 +142,14 @@ class CircuitGraph {
    */
   // Edge& getEdge(int id);
 
+  /// The arena everything in the graph is allocated in
+  std::reference_wrapper<Arena> arena;
+
   /**
    * An adjacency list representation of the graph using vertex id -> edge id
    */
-  std::unordered_map<uuids::uuid, std::vector<uuids::uuid>> adjacencyList;
+  std::pmr::unordered_map<uuids::uuid, std::pmr::vector<uuids::uuid>>
+      adjacencyList;
 
   /**
    * Map of vertex id to vertex
