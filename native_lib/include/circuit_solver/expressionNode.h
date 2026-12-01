@@ -83,7 +83,7 @@ class BinaryOpNode final : public ExpressionNode {
   /// The type of operation
   Op op;
 
-  static bool isClassFor(ExpressionNode* value) {
+  static auto isClassFor(const ExpressionNode* value) -> bool {
     return value->kind() == ExpressionNode::Kind::BinaryOp;
   }
 };
@@ -165,7 +165,7 @@ class TernaryOpNode final : public ExpressionNode {
   /// The expression to evaluate if `condition` is false
   ExpressionNodePtr valIfFalse;
 
-  static bool isClassFor(ExpressionNode* value) {
+  static auto isClassFor(const ExpressionNode* value) -> bool {
     return value->kind() == ExpressionNode::Kind::TernaryOp;
   }
 };
@@ -192,7 +192,7 @@ class UnaryOpNode final : public ExpressionNode {
   /// The type of operation
   Op op;
 
-  static bool isClassFor(ExpressionNode* value) {
+  static auto isClassFor(const ExpressionNode* value) -> bool {
     return value->kind() == ExpressionNode::Kind::UnaryOp;
   }
 };
@@ -218,7 +218,7 @@ class VariableNode final : public ExpressionNode {
   /// Is the value known or does this node represent an unknown
   bool known;
 
-  static bool isClassFor(ExpressionNode* value) {
+  static auto isClassFor(const ExpressionNode* value) -> bool {
     return value->kind() == ExpressionNode::Kind::Variable;
   }
 };

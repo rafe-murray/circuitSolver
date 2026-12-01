@@ -11,7 +11,7 @@ concept Castable = requires(From from) {
 };
 
 template <typename To, Castable<To> From>
-To* dyn_cast(From* from) {
+auto dyn_cast(From* from) -> To* {
   if (To::isClassFor(from)) {
     return static_cast<To*>(from);
   }

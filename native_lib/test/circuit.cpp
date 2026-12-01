@@ -25,6 +25,8 @@ using circuitsolver::circuitgraph::CircuitGraph;
 using circuitsolver::edge::Edge;
 using circuitsolver::expression::Expression;
 using circuitsolver::vertex::Vertex;
+// NOLINTBEGIN(cppcoreguidelines-avoid-magic-numbers)
+// NOLINTBEGIN(readability-magic-numbers)
 
 TEST(CircuitTest, BuildBasicCircuit) {
   Arena arena;
@@ -78,9 +80,11 @@ TEST(CircuitTest, RealDiode) {
   Vertex v2(arena, vertexId2);
   Vertex vcc(arena, vertexId3, 15);
   Edge d(arena, edgeId0,
-         RealDiode({.from = v1, .to = v2}, {.i0 = Expression(arena, 50e-12),
-                                            .n = Expression(arena, 1.5),
-                                            .vt = Expression(arena, 25e-3)}));
+         RealDiode({.from = v1, .to = v2}, {
+                                               .i0 = Expression(arena, 50e-12),
+                                               .n = Expression(arena, 1.5),
+                                               .vt = Expression(arena, 25e-3),
+                                           }));
   Edge r1(arena, edgeId1,
           Resistor({.from = vcc, .to = v1}, Expression(arena, 2000)));
   Edge r2(arena, edgeId2,
@@ -122,9 +126,12 @@ TEST(CircuitTest, IdealDiode) {
   Vertex v1(arena, vertexId1);
   Vertex v2(arena, vertexId2);
   Vertex vcc(arena, vertexId3, 15);
-  Edge d(arena, edgeId0,
-         IdealDiode({.from = v1, .to = v2}, {.voltage = Expression(arena, 0.7),
-                                             .current = Expression(arena)}));
+  Edge d(
+      arena, edgeId0,
+      IdealDiode({.from = v1, .to = v2}, {
+                                             .voltage = Expression(arena, 0.7),
+                                             .current = Expression(arena),
+                                         }));
   Edge r1(arena, edgeId1,
           Resistor({.from = vcc, .to = v1}, Expression(arena, 2000)));
   Edge r2(arena, edgeId2,
@@ -253,4 +260,5 @@ TEST(CircuitTest, BasicCircuitToProtobuf) {
   ASSERT_TRUE(status.ok());
 }
 
-// TEST(CircuitTest, LargeCircuit) {}
+// NOLINTEND(readability-magic-numbers)
+// NOLINTEND(cppcoreguidelines-avoid-magic-numbers)
