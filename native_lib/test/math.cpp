@@ -1,26 +1,30 @@
 #include <gtest/gtest.h>
 
+#include "circuit_solver/arena.h"
 #include "circuit_solver/expression.h"
 #include "utils.h"
 
+using circuitsolver::Arena;
 using circuitsolver::expression::Expression;
 using circuitsolver::expression::getDefaultOptions;
 
 TEST(MathTest, BasicEquality) {
-  Expression zero = 0;
+  Arena arena;
+  Expression zero{arena, 0.0};
   EXPECT_EQ(zero.evaluate(), 0);
-  Expression one(1);
+  Expression one(arena, 1);
   EXPECT_EQ(one.evaluate(), 1);
-  Expression x;
+  Expression x{arena};
   Expression y = x;
   EXPECT_EQ(x.evaluate(), y.evaluate());
   EXPECT_EQ(x, y);
-  Expression a = 1;
+  Expression a{arena, 1.0};
   Expression b(a);
   EXPECT_EQ(b, 1);
 }
 TEST(MathTest, OneUnknown) {
-  Expression x;
+  Arena arena;
+  Expression x{arena};
   Expression expressionWithUnknown = x * 3 + 1;
   x = 2;
   EXPECT_EQ(x, 2);
@@ -28,7 +32,8 @@ TEST(MathTest, OneUnknown) {
 }
 
 TEST(MathTest, SharedUnknown) {
-  Expression x;
+  Arena arena;
+  Expression x{arena};
   Expression e = x * 3 + 2;
   Expression f = x * x / 2 + 1;
   ASSERT_EQ(e.getNumUnknowns(), 1);
@@ -39,7 +44,9 @@ TEST(MathTest, SharedUnknown) {
 }
 
 TEST(MathTest, CeresOptimization) {
-  Expression x, y;
+  Arena arena;
+  Expression x{arena};
+  Expression y{arena};
   Expression z = (x - 2) * (x - 2) + (y - 3) * (y - 3);
   ceres::Problem problem;
   z.addToProblem(problem);
@@ -54,7 +61,10 @@ TEST(MathTest, CeresOptimization) {
 }
 
 TEST(MathTest, CeresOptimizationLarge) {
-  Expression x, y, z;
+  Arena arena;
+  Expression x{arena};
+  Expression y{arena};
+  Expression z{arena};
   Expression a = (-x + 1) * (y - x + 1) - 10;
   Expression b = y - x * y * y * 3 - 60;
   Expression c = circuitsolver::expression::exp(-y - 2.40797) - z;
@@ -79,24 +89,31 @@ TEST(MathTest, CeresOptimizationLarge) {
 }
 
 TEST(MathTest, LinearExpressions) {
+  Arena arena;
   using circuitsolver::expression::isLinear;
-  Expression x, y;
+  Expression x{arena};
+  Expression y{arena};
   EXPECT_TRUE((x * 2 + y / 4 - 3).isLinear({}));
-  EXPECT_TRUE((x + Expression(1) / (Expression(1) + Expression(1) / y))
+  EXPECT_TRUE((x + Expression(arena, 1) /
+                       (Expression(arena, 1) + Expression(arena, 1) / y))
                   .isLinear({}));
   // Kernels that are affine functions of each other are the same kernel
-  EXPECT_TRUE(isLinear({x + Expression(1) / y, x - Expression(2) / y}, {}));
-  EXPECT_TRUE(isLinear({Expression(1) / (Expression(1) / x) + y, x - y}, {}));
+  EXPECT_TRUE(isLinear(
+      {x + Expression(arena, 1) / y, x - Expression(arena, 2) / y}, {}));
+  EXPECT_TRUE(isLinear(
+      {Expression(arena, 1) / (Expression(arena, 1) / x) + y, x - y}, {}));
   EXPECT_FALSE((x * y).isLinear({}));
   EXPECT_FALSE((x / y).isLinear({}));
-  EXPECT_FALSE((Expression(1) / (x + y)).isLinear({}));
-  EXPECT_FALSE((y + Expression(1) / y).isLinear({}));
-  EXPECT_FALSE(isLinear({x + y, Expression(1) / y}, {}));
+  EXPECT_FALSE((Expression(arena, 1) / (x + y)).isLinear({}));
+  EXPECT_FALSE((y + Expression(arena, 1) / y).isLinear({}));
+  EXPECT_FALSE(isLinear({x + y, Expression(arena, 1) / y}, {}));
   EXPECT_FALSE(isLinear({circuitsolver::expression::exp(x), x}, {}));
 }
 
 TEST(MathTest, LinearExpressionsWithConditions) {
-  Expression x, y;
+  Arena arena;
+  Expression x{arena};
+  Expression y{arena};
   auto condition = x < 0;
   Expression e = Expression::makeConditional(condition, x * y, x + y);
   auto conditions = e.getConditions();
@@ -107,9 +124,15 @@ TEST(MathTest, LinearExpressionsWithConditions) {
 }
 
 TEST(MathTest, LinearizeRecordsKernels) {
-  Expression x, y;
+  Arena arena;
+  Expression x{arena};
+  Expression y{arena};
   auto system = circuitsolver::expression::linearize(
-      {x + Expression(2) / (Expression(1) + Expression(1) / y) - 3}, {});
+      {x +
+       Expression(arena, 2) /
+           (Expression(arena, 1) + Expression(arena, 1) / y) -
+       3},
+      {});
   ASSERT_TRUE(system.has_value());
   ASSERT_EQ(system->rows.size(), 1);
   EXPECT_EQ(system->rows[0].constant, -3);

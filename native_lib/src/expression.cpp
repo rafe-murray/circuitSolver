@@ -5,6 +5,7 @@
 #include <ceres/problem.h>
 #include <ceres/solver.h>
 #include <ceres/types.h>
+#include <google/protobuf/arena.h>
 
 #include <cassert>
 #include <cmath>
@@ -12,6 +13,7 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <memory_resource>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -21,6 +23,8 @@
 #include <utility>
 #include <vector>
 
+#include "circuit_solver/arena.h"
+#include "circuit_solver/cast.h"
 #include "circuit_solver/config.h"
 #include "circuit_solver/expressionCostFunctor.h"
 #include "circuit_solver/expressionNode.h"
@@ -42,148 +46,175 @@ using circuitsolver::constants::maxConsecutiveNonMonotonicSteps;
 using circuitsolver::constants::maxIterations;
 
 namespace circuitsolver::expression {
-Expression::Expression() : Expression(std::make_shared<VariableNode>()) {}
+Expression::Expression(circuitsolver::Arena& arena)
+    : Expression(arena, arena.create<VariableNode>()) {}
 
-Expression::Expression(double value)
-    : Expression(std::make_shared<VariableNode>(value)) {}
+Expression::Expression(circuitsolver::Arena& arena, double value)
+    : Expression(arena, arena.create<VariableNode>(value)) {}
 
-Expression::Expression(std::shared_ptr<ExpressionNode> root)
-    : root(std::move(root)) {}
+Expression::Expression(Arena& arena, ExpressionNodePtr root)
+    : root(root), arena(arena) {}
 
-auto Expression::operator+(Expression rhs) const -> Expression {
-  std::shared_ptr<VariableNode> u =
-      std::dynamic_pointer_cast<VariableNode>(rhs.root);
-  if (u && u->known && u->value == 0) {
-    return {root};
+auto Expression::getArena() const -> Arena& { return arena; }
+
+auto Expression::operator+(const Expression& rhs) const -> Expression {
+  assert(rhs.arena == arena);
+  auto* u = dyn_cast<VariableNode>(rhs.root);
+  if ((u != nullptr) && u->known && u->value == 0) {
+    return {arena, root};
   }
 
-  std::shared_ptr<VariableNode> v =
-      std::dynamic_pointer_cast<VariableNode>(root);
-  if (v && v->known && v->value == 0) {
-    return {std::move(rhs.root)};
+  auto* v = dyn_cast<VariableNode>(root);
+  if ((v != nullptr) && v->known && v->value == 0) {
+    return {arena, rhs.root};
   }
 
-  if (v && u && v->known && u->known) {
-    return {u->value + v->value};
+  if ((v != nullptr) && (u != nullptr) && v->known && u->known) {
+    return {arena, u->value + v->value};
   }
 
-  std::shared_ptr<UnaryOpNode> n =
-      std::dynamic_pointer_cast<UnaryOpNode>(rhs.root);
-  if (n && n->op == UnaryOpNode::Op::NEG) {
-    return {std::make_shared<BinaryOpNode>(root, n->operand,
-                                           BinaryOpNode::Op::SUB)};
+  auto* n = dyn_cast<UnaryOpNode>(rhs.root);
+  if ((n != nullptr) && n->op == UnaryOpNode::Op::NEG) {
+    return {arena, arena.get().create<BinaryOpNode>(root, n->operand,
+                                                    BinaryOpNode::Op::SUB)};
   }
 
-  return {std::make_shared<BinaryOpNode>(root, std::move(rhs.root),
-                                         BinaryOpNode::Op::ADD)};
+  return {arena, arena.get().create<BinaryOpNode>(root, rhs.root,
+                                                  BinaryOpNode::Op::ADD)};
 }
 
-auto Expression::operator-(Expression rhs) const -> Expression {
-  std::shared_ptr<VariableNode> u =
-      std::dynamic_pointer_cast<VariableNode>(rhs.root);
-  if (u && u->known && u->value == 0) {
-    return {root};
+auto Expression::operator-(const Expression& rhs) const -> Expression {
+  assert(rhs.arena == arena);
+  auto* u = dyn_cast<VariableNode>(rhs.root);
+  if ((u != nullptr) && u->known && u->value == 0) {
+    return {arena, root};
   }
 
-  std::shared_ptr<VariableNode> v =
-      std::dynamic_pointer_cast<VariableNode>(root);
-  if (v && v->known && v->value == 0) {
-    if (u && u->known) {
-      return {-u->value};
+  auto* v = dyn_cast<VariableNode>(root);
+  if ((v != nullptr) && v->known && v->value == 0) {
+    if ((u != nullptr) && u->known) {
+      return {arena, -u->value};
     }
-    return -Expression(std::move(rhs.root));
+    return -Expression(arena, rhs.root);
   }
 
-  if (v && u && v->known && u->known) {
-    return {v->value - u->value};
+  if ((v != nullptr) && (u != nullptr) && v->known && u->known) {
+    return {arena, v->value - u->value};
   }
 
   if (root == rhs.root) {
-    return {0.0};
+    return {arena, 0.0};
   }
 
-  return {std::make_shared<BinaryOpNode>(root, std::move(rhs.root),
-                                         BinaryOpNode::Op::SUB)};
+  return {arena, arena.get().create<BinaryOpNode>(root, rhs.root,
+                                                  BinaryOpNode::Op::SUB)};
 }
 
-auto Expression::operator*(Expression rhs) const -> Expression {
-  std::shared_ptr<VariableNode> u =
-      std::dynamic_pointer_cast<VariableNode>(rhs.root);
-  if (u && u->known) {
+auto Expression::operator*(const Expression& rhs) const -> Expression {
+  assert(rhs.arena == arena);
+  auto* u = dyn_cast<VariableNode>(rhs.root);
+  if ((u != nullptr) && u->known) {
     if (u->value == 0) {
-      return {std::move(rhs.root)};
+      return {arena, rhs.root};
     }
     if (u->value == 1) {
-      return {root};
+      return {arena, root};
     }
   }
 
-  std::shared_ptr<VariableNode> v =
-      std::dynamic_pointer_cast<VariableNode>(root);
-  if (v && v->known) {
+  auto* v = dyn_cast<VariableNode>(root);
+  if ((v != nullptr) && v->known) {
     if (v->value == 0) {
-      return {root};
+      return {arena, root};
     }
     if (v->value == 1) {
-      return {std::move(rhs.root)};
+      return {arena, rhs.root};
     }
   }
 
-  if (v && u && v->known && u->known) {
-    return {u->value * v->value};
+  if ((v != nullptr) && (u != nullptr) && v->known && u->known) {
+    return {arena, u->value * v->value};
   }
 
-  return {std::make_shared<BinaryOpNode>(root, std::move(rhs.root),
-                                         BinaryOpNode::Op::MUL)};
+  return {arena, arena.get().create<BinaryOpNode>(root, rhs.root,
+                                                  BinaryOpNode::Op::MUL)};
 }
 
-auto Expression::operator/(Expression rhs) const -> Expression {
-  std::shared_ptr<VariableNode> u =
-      std::dynamic_pointer_cast<VariableNode>(rhs.root);
-  if (u && u->known && u->value == 1) {
-    return {root};
+auto Expression::operator/(const Expression& rhs) const -> Expression {
+  assert(rhs.arena == arena);
+  auto* u = dyn_cast<VariableNode>(rhs.root);
+  if ((u != nullptr) && u->known && u->value == 1) {
+    return {arena, root};
   }
 
-  std::shared_ptr<VariableNode> v =
-      std::dynamic_pointer_cast<VariableNode>(root);
+  auto* v = dyn_cast<VariableNode>(root);
 
-  if (v && u && v->known && u->known) {
-    return {v->value / u->value};
+  if ((v != nullptr) && (u != nullptr) && v->known && u->known) {
+    return {arena, v->value / u->value};
   }
 
   if (root == rhs.root) {
-    return {1.0};
+    return {arena, 1.0};
   }
 
-  return {std::make_shared<BinaryOpNode>(root, std::move(rhs.root),
-                                         BinaryOpNode::Op::DIV)};
+  return {arena, arena.get().create<BinaryOpNode>(root, rhs.root,
+                                                  BinaryOpNode::Op::DIV)};
 }
 
 auto Expression::operator-() const -> Expression {
-  std::shared_ptr<VariableNode> v =
-      std::dynamic_pointer_cast<VariableNode>(root);
-  if (v && v->known) {
-    return {-v->value};
+  auto* v = dyn_cast<VariableNode>(root);
+  if ((v != nullptr) && v->known) {
+    return {arena, -v->value};
   }
-  return {std::make_shared<UnaryOpNode>(root, UnaryOpNode::Op::NEG)};
+  return {arena, arena.get().create<UnaryOpNode>(root, UnaryOpNode::Op::NEG)};
 }
 
-auto exp(Expression arg) -> Expression {
-  std::shared_ptr<VariableNode> v =
-      dynamic_pointer_cast<VariableNode>(arg.root);
-  if (v && v->known) {
-    return {std::exp(v->value)};
+auto Expression::operator+(double rhs) const -> Expression {
+  return *this + Expression{arena, rhs};
+}
+
+auto Expression::operator-(double rhs) const -> Expression {
+  return *this - Expression{arena, rhs};
+}
+
+auto Expression::operator*(double rhs) const -> Expression {
+  return *this * Expression{arena, rhs};
+}
+
+auto Expression::operator/(double rhs) const -> Expression {
+  return *this / Expression{arena, rhs};
+}
+
+auto operator+(double lhs, const Expression& rhs) -> Expression {
+  return Expression{rhs.arena, lhs} + rhs;
+}
+
+auto operator-(double lhs, const Expression& rhs) -> Expression {
+  return Expression{rhs.arena, lhs} - rhs;
+}
+
+auto operator*(double lhs, const Expression& rhs) -> Expression {
+  return Expression{rhs.arena, lhs} * rhs;
+}
+
+auto operator/(double lhs, const Expression& rhs) -> Expression {
+  return Expression{rhs.arena, lhs} / rhs;
+}
+
+auto exp(const Expression& arg) -> Expression {
+  auto* v = dyn_cast<VariableNode>(arg.root);
+  if ((v != nullptr) && v->known) {
+    return {arg.arena, std::exp(v->value)};
   }
-  return {make_shared<UnaryOpNode>(std::move(arg.root), UnaryOpNode::Op::EXP)};
+  return {arg.arena,
+          arg.arena.get().create<UnaryOpNode>(arg.root, UnaryOpNode::Op::EXP)};
 }
 
 auto Expression::operator==(const Expression& rhs) const -> bool {
-  std::shared_ptr<VariableNode> u =
-      std::dynamic_pointer_cast<VariableNode>(root);
-  std::shared_ptr<VariableNode> v =
-      std::dynamic_pointer_cast<VariableNode>(rhs.root);
+  auto* u = dyn_cast<VariableNode>(root);
+  auto* v = dyn_cast<VariableNode>(rhs.root);
   // TODO: why has this been implemented this way?
-  if (u && v && u->known && v->known) {
+  if ((u != nullptr) && (v != nullptr) && u->known && v->known) {
     return u->value == v->value;
   }
   return root == rhs.root;
@@ -201,9 +232,8 @@ auto Expression::operator!=(const Expression& rhs) const -> bool {
 }
 
 auto Expression::operator=(double rhs) -> Expression& {
-  std::shared_ptr<VariableNode> v =
-      std::dynamic_pointer_cast<VariableNode>(root);
-  if (v) {
+  auto* v = dyn_cast<VariableNode>(root);
+  if (v != nullptr) {
     v->value = rhs;
     v->known = true;
   } else {
@@ -227,17 +257,33 @@ auto Expression::operator-=(const Expression& rhs) -> Expression& {
 }
 
 auto Expression::operator<(const Expression& rhs) const -> Condition {
-  return {root, rhs.root, Condition::Op::LT};
+  assert(rhs.arena == arena);
+  return {arena, root, rhs.root, Condition::Op::LT};
+}
+auto Expression::operator<(double rhs) const -> Condition {
+  return *this < Expression{arena, rhs};
 }
 
 auto Expression::operator<=(const Expression& rhs) const -> Condition {
-  return {root, rhs.root, Condition::Op::LEQ};
+  assert(rhs.arena == arena);
+  return {arena, root, rhs.root, Condition::Op::LEQ};
+}
+auto Expression::operator<=(double rhs) const -> Condition {
+  return *this <= Expression{arena, rhs};
 }
 auto Expression::operator>(const Expression& rhs) const -> Condition {
-  return {root, rhs.root, Condition::Op::GT};
+  assert(rhs.arena == arena);
+  return {arena, root, rhs.root, Condition::Op::GT};
+}
+auto Expression::operator>(double rhs) const -> Condition {
+  return *this > Expression{arena, rhs};
 }
 auto Expression::operator>=(const Expression& rhs) const -> Condition {
-  return {root, rhs.root, Condition::Op::GEQ};
+  assert(rhs.arena == arena);
+  return {arena, root, rhs.root, Condition::Op::GEQ};
+}
+auto Expression::operator>=(double rhs) const -> Condition {
+  return *this >= Expression{arena, rhs};
 }
 // Condition Expression::operator!=(Expression rhs) const {
 //   return Condition(root, std::move(rhs.root), Condition::Op::NEQ);
@@ -246,17 +292,23 @@ auto Expression::operator>=(const Expression& rhs) const -> Condition {
 //   return Condition(root, std::move(rhs.root), Condition::Op::EQ);
 // }
 auto Expression::makeConditional(const Condition& condition,
-                                 Expression valIfTrue, Expression valIfFalse)
-    -> Expression {
-  return {std::make_shared<TernaryOpNode>(
-      std::make_shared<Condition>(condition), std::move(valIfTrue.root),
-      std::move(valIfFalse.root))};
+                                 const Expression& valIfTrue,
+                                 const Expression& valIfFalse) -> Expression {
+  assert(valIfTrue.arena == valIfFalse.arena);
+  auto arena = valIfTrue.arena;
+  // The ConditionMaps used while solving refer to the condition with shared
+  // pointers, so this only puts the condition in the arena
+  auto sharedCondition = std::allocate_shared<Condition>(
+      std::pmr::polymorphic_allocator<Condition>{&arena.get()}, condition);
+  return {arena,
+          arena.get().create<TernaryOpNode>(std::move(sharedCondition),
+                                            valIfTrue.root, valIfFalse.root)};
 }
 
 namespace {
 auto nodeIsConstant(const ExpressionNodePtr& node) -> bool {
   if (node->kind() == ExpressionNode::Kind::Variable) {
-    auto variable = std::static_pointer_cast<VariableNode>(node);
+    auto* variable = dyn_cast<VariableNode>(node);
     if (variable->known) {
       return true;
     }
@@ -289,7 +341,7 @@ void Expression::updateInternalState() const {
   std::unordered_set<double*> unknownSet{};
   for (const auto& node : nodes()) {
     if (node->kind() == ExpressionNode::Kind::Variable) {
-      auto variable = std::static_pointer_cast<VariableNode>(node);
+      auto* variable = dyn_cast<VariableNode>(node);
       if (!variable->known) {
         unknownSet.insert(&variable->value);
       }
@@ -313,7 +365,7 @@ auto Expression::getConditions() const
   auto conditions = std::unordered_set<std::shared_ptr<const Condition>>{};
   for (const auto& node : nodes()) {
     if (node->kind() == ExpressionNode::Kind::TernaryOp) {
-      auto ternOp = std::static_pointer_cast<TernaryOpNode>(node);
+      auto* ternOp = dyn_cast<TernaryOpNode>(node);
       conditions.insert(ternOp->condition);
     }
   }
@@ -353,7 +405,8 @@ void Expression::addToProblem(ceres::Problem& problem,
   }
   // Ceres takes ownership
   // NOLINTBEGIN(cppcoreguidelines-owning-memory)
-  auto* costFunctor = new ExpressionCostFunctor(root, *map, conditionMap);
+  auto* costFunctor =
+      new ExpressionCostFunctor(arena.get(), *this, *map, conditionMap);
   auto* costFunction =
       new ceres::DynamicAutoDiffCostFunction<ExpressionCostFunctor>(
           costFunctor);
@@ -374,7 +427,8 @@ void Expression::addToProblem(ceres::Problem& problem,
 void Expression::addConditionToProblem(
     ceres::Problem& problem, const std::shared_ptr<const Condition>& condition,
     const ConditionMap& conditionMap) {
-  Expression{condition->getError()}.addToProblem(problem, conditionMap);
+  Expression{condition->getArena(), condition->getError()}.addToProblem(
+      problem, conditionMap);
   double* constraint = condition->getConstraint();
   if (conditionMap.at(condition)) {
     problem.SetParameterLowerBound(constraint, 0, 0.0);
@@ -414,13 +468,13 @@ auto Expression::evaluateAtCurrentValues(const ConditionMap& conditionMap) const
 auto Expression::evaluateCondition(
     const std::shared_ptr<const Condition>& condition,
     const ConditionMap& conditionMap) -> double {
-  return Expression{condition->val}.evaluateAtCurrentValues(conditionMap);
+  return Expression{condition->getArena(), condition->val}
+      .evaluateAtCurrentValues(conditionMap);
 }
 
 auto Expression::getPtrToUnknown() -> double* {
-  std::shared_ptr<VariableNode> v =
-      std::dynamic_pointer_cast<VariableNode>(root);
-  if (v) {
+  auto* v = dyn_cast<VariableNode>(root);
+  if (v != nullptr) {
     return &v->value;
   }
   return nullptr;
@@ -429,14 +483,14 @@ auto Expression::getPtrToUnknown() -> double* {
 void Expression::markKnown() {
   for (const auto& node : nodes()) {
     if (node->kind() == ExpressionNode::Kind::Variable) {
-      auto variable = std::static_pointer_cast<VariableNode>(node);
+      auto* variable = dyn_cast<VariableNode>(node);
       variable->known = true;
     }
   }
 }
 
 auto operator<<(std::ostream& out, const Expression& e) -> std::ostream& {
-  out << "(" << e.root.get() << ")" << e.root;
+  out << "(" << static_cast<const void*>(e.root) << ")" << e.root;
   return out;
 }
 
@@ -615,7 +669,7 @@ auto nodeForm(const ExpressionNodePtr& node,
     -> std::optional<LinearForm> {
   switch (node->kind()) {
     case ExpressionNode::Kind::BinaryOp: {
-      auto binOp = std::static_pointer_cast<BinaryOpNode>(node);
+      auto* binOp = dyn_cast<BinaryOpNode>(node);
       const auto& lhs = forms.at(binOp->lhs);
       const auto& rhs = forms.at(binOp->rhs);
       if (!lhs || !rhs) {
@@ -639,12 +693,12 @@ auto nodeForm(const ExpressionNodePtr& node,
       break;
     }
     case ExpressionNode::Kind::TernaryOp: {
-      auto ternOp = std::static_pointer_cast<TernaryOpNode>(node);
+      auto* ternOp = dyn_cast<TernaryOpNode>(node);
       return forms.at(conditionMap.at(ternOp->condition) ? ternOp->valIfTrue
                                                          : ternOp->valIfFalse);
     }
     case ExpressionNode::Kind::UnaryOp: {
-      auto unOp = std::static_pointer_cast<UnaryOpNode>(node);
+      auto* unOp = dyn_cast<UnaryOpNode>(node);
       const auto& operand = forms.at(unOp->operand);
       if (!operand) {
         return std::nullopt;
@@ -658,7 +712,7 @@ auto nodeForm(const ExpressionNodePtr& node,
       break;
     }
     case ExpressionNode::Kind::Variable: {
-      auto variable = std::static_pointer_cast<VariableNode>(node);
+      auto* variable = dyn_cast<VariableNode>(node);
       if (variable->known) {
         return LinearForm{.constant = variable->value};
       }

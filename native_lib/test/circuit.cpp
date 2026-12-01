@@ -5,26 +5,32 @@
 #include <stduuid/uuid.h>
 
 #include <string>
-#include <utility>
 
+#include "circuit_solver/arena.h"
 #include "circuit_solver/branch.h"
 #include "circuit_solver/circuitGraph.h"
 #include "circuit_solver/edge.h"
 #include "circuit_solver/errors.h"
+#include "circuit_solver/expression.h"
 #include "circuit_solver/proto.h"
 #include "circuit_solver/vertex.h"
 #include "utils.h"
 
+using circuitsolver::Arena;
 using circuitsolver::branch::IdealDiode;
 using circuitsolver::branch::RealDiode;
 using circuitsolver::branch::Resistor;
 using circuitsolver::branch::VoltageSource;
 using circuitsolver::circuitgraph::CircuitGraph;
 using circuitsolver::edge::Edge;
+using circuitsolver::expression::Expression;
 using circuitsolver::vertex::Vertex;
+// NOLINTBEGIN(cppcoreguidelines-avoid-magic-numbers)
+// NOLINTBEGIN(readability-magic-numbers)
 
 TEST(CircuitTest, BuildBasicCircuit) {
-  CircuitGraph cg;
+  Arena arena;
+  CircuitGraph cg{arena};
   auto gen = getUuidGenerator();
   uuids::uuid vertexId0 = gen();
   uuids::uuid vertexId1 = gen();
@@ -32,12 +38,15 @@ TEST(CircuitTest, BuildBasicCircuit) {
   uuids::uuid edgeId0 = gen();
   uuids::uuid edgeId1 = gen();
   uuids::uuid edgeId2 = gen();
-  Vertex ref(vertexId0, 0);
-  Vertex v1(vertexId1);
-  Vertex v2(vertexId2);
-  Edge vs = Edge(edgeId0, VoltageSource({.from = ref, .to = v1}, 5));
-  Edge r1 = Edge(edgeId1, Resistor({.from = v1, .to = v2}, 2));
-  Edge r2 = Edge(edgeId2, Resistor({.from = v2, .to = ref}, 3));
+  Vertex ref(arena, vertexId0, 0);
+  Vertex v1(arena, vertexId1);
+  Vertex v2(arena, vertexId2);
+  Edge vs(arena, edgeId0,
+          VoltageSource({.from = ref, .to = v1}, Expression(arena, 5)));
+  Edge r1(arena, edgeId1,
+          Resistor({.from = v1, .to = v2}, Expression(arena, 2)));
+  Edge r2(arena, edgeId2,
+          Resistor({.from = v2, .to = ref}, Expression(arena, 3)));
   EXPECT_TRUE(cg.addVertex(ref));
   EXPECT_TRUE(cg.addVertex(v1));
   EXPECT_TRUE(cg.addVertex(v2));
@@ -54,7 +63,8 @@ TEST(CircuitTest, BuildBasicCircuit) {
 }
 
 TEST(CircuitTest, RealDiode) {
-  CircuitGraph cg;
+  Arena arena;
+  CircuitGraph cg{arena};
   auto gen = getUuidGenerator();
   uuids::uuid vertexId0 = gen();
   uuids::uuid vertexId1 = gen();
@@ -65,16 +75,24 @@ TEST(CircuitTest, RealDiode) {
   uuids::uuid edgeId2 = gen();
   uuids::uuid edgeId3 = gen();
   uuids::uuid edgeId4 = gen();
-  Vertex ref(vertexId0, 0);
-  Vertex v1(vertexId1);
-  Vertex v2(vertexId2);
-  Vertex vcc(vertexId3, 15);
-  Edge d(edgeId0, RealDiode({.from = v1, .to = v2},
-                            {.i0 = 50e-12, .n = 1.5, .vt = 25e-3}));
-  Edge r1(edgeId1, Resistor({.from = vcc, .to = v1}, 2000));
-  Edge r2(edgeId2, Resistor({.from = vcc, .to = v2}, 3000));
-  Edge r3(edgeId3, Resistor({.from = v1, .to = ref}, 3000));
-  Edge r4(edgeId4, Resistor({.from = v2, .to = ref}, 3000));
+  Vertex ref(arena, vertexId0, 0);
+  Vertex v1(arena, vertexId1);
+  Vertex v2(arena, vertexId2);
+  Vertex vcc(arena, vertexId3, 15);
+  Edge d(arena, edgeId0,
+         RealDiode({.from = v1, .to = v2}, {
+                                               .i0 = Expression(arena, 50e-12),
+                                               .n = Expression(arena, 1.5),
+                                               .vt = Expression(arena, 25e-3),
+                                           }));
+  Edge r1(arena, edgeId1,
+          Resistor({.from = vcc, .to = v1}, Expression(arena, 2000)));
+  Edge r2(arena, edgeId2,
+          Resistor({.from = vcc, .to = v2}, Expression(arena, 3000)));
+  Edge r3(arena, edgeId3,
+          Resistor({.from = v1, .to = ref}, Expression(arena, 3000)));
+  Edge r4(arena, edgeId4,
+          Resistor({.from = v2, .to = ref}, Expression(arena, 3000)));
   EXPECT_TRUE(cg.addVertex(ref));
   EXPECT_TRUE(cg.addVertex(v1));
   EXPECT_TRUE(cg.addVertex(v2));
@@ -92,7 +110,8 @@ TEST(CircuitTest, RealDiode) {
   EXPECT_TRUE(IsWithinRelativeTolerance(337.17e-6, d.getCurrent().evaluate()));
 }
 TEST(CircuitTest, IdealDiode) {
-  CircuitGraph cg;
+  Arena arena;
+  CircuitGraph cg{arena};
   auto gen = getUuidGenerator();
   uuids::uuid vertexId0 = gen();
   uuids::uuid vertexId1 = gen();
@@ -103,15 +122,24 @@ TEST(CircuitTest, IdealDiode) {
   uuids::uuid edgeId2 = gen();
   uuids::uuid edgeId3 = gen();
   uuids::uuid edgeId4 = gen();
-  Vertex ref(vertexId0, 0);
-  Vertex v1(vertexId1);
-  Vertex v2(vertexId2);
-  Vertex vcc(vertexId3, 15);
-  Edge d(edgeId0, IdealDiode({.from = v1, .to = v2}, {.voltage = 0.7}));
-  Edge r1(edgeId1, Resistor({.from = vcc, .to = v1}, 2000));
-  Edge r2(edgeId2, Resistor({.from = v1, .to = ref}, 3000));
-  Edge r3(edgeId3, Resistor({.from = vcc, .to = v2}, 3000));
-  Edge r4(edgeId4, Resistor({.from = v2, .to = ref}, 3000));
+  Vertex ref(arena, vertexId0, 0);
+  Vertex v1(arena, vertexId1);
+  Vertex v2(arena, vertexId2);
+  Vertex vcc(arena, vertexId3, 15);
+  Edge d(
+      arena, edgeId0,
+      IdealDiode({.from = v1, .to = v2}, {
+                                             .voltage = Expression(arena, 0.7),
+                                             .current = Expression(arena),
+                                         }));
+  Edge r1(arena, edgeId1,
+          Resistor({.from = vcc, .to = v1}, Expression(arena, 2000)));
+  Edge r2(arena, edgeId2,
+          Resistor({.from = v1, .to = ref}, Expression(arena, 3000)));
+  Edge r3(arena, edgeId3,
+          Resistor({.from = vcc, .to = v2}, Expression(arena, 3000)));
+  Edge r4(arena, edgeId4,
+          Resistor({.from = v2, .to = ref}, Expression(arena, 3000)));
   EXPECT_TRUE(cg.addVertex(ref));
   EXPECT_TRUE(cg.addVertex(v1));
   EXPECT_TRUE(cg.addVertex(v2));
@@ -135,12 +163,15 @@ TEST(CircuitTest, IdealDiode) {
 }
 
 TEST(CircuitTest, ContradictoryCircuitHasNoSolution) {
-  CircuitGraph cg;
+  Arena arena;
+  CircuitGraph cg{arena};
   auto gen = getUuidGenerator();
-  Vertex ref(gen(), 0);
-  Vertex v1(gen());
-  Edge vs1(gen(), VoltageSource({.from = ref, .to = v1}, 5));
-  Edge vs2(gen(), VoltageSource({.from = ref, .to = v1}, 10));
+  Vertex ref(arena, gen(), 0);
+  Vertex v1(arena, gen());
+  Edge vs1(arena, gen(),
+           VoltageSource({.from = ref, .to = v1}, Expression(arena, 5)));
+  Edge vs2(arena, gen(),
+           VoltageSource({.from = ref, .to = v1}, Expression(arena, 10)));
   EXPECT_TRUE(cg.addVertex(ref));
   EXPECT_TRUE(cg.addVertex(v1));
   EXPECT_TRUE(cg.addEdge(vs1));
@@ -153,16 +184,20 @@ TEST(CircuitTest, ContradictoryCircuitHasNoSolution) {
 }
 
 TEST(CircuitTest, FloatingNodesAreUnderdetermined) {
-  CircuitGraph cg;
+  Arena arena;
+  CircuitGraph cg{arena};
   auto gen = getUuidGenerator();
-  Vertex ref(gen(), 0);
-  Vertex v1(gen());
+  Vertex ref(arena, gen(), 0);
+  Vertex v1(arena, gen());
   // v2 and v3 are only connected to each other, so their voltages are arbitrary
-  Vertex v2(gen());
-  Vertex v3(gen());
-  Edge vs(gen(), VoltageSource({.from = ref, .to = v1}, 5));
-  Edge r1(gen(), Resistor({.from = v1, .to = ref}, 1000));
-  Edge r2(gen(), Resistor({.from = v2, .to = v3}, 1000));
+  Vertex v2(arena, gen());
+  Vertex v3(arena, gen());
+  Edge vs(arena, gen(),
+          VoltageSource({.from = ref, .to = v1}, Expression(arena, 5)));
+  Edge r1(arena, gen(),
+          Resistor({.from = v1, .to = ref}, Expression(arena, 1000)));
+  Edge r2(arena, gen(),
+          Resistor({.from = v2, .to = v3}, Expression(arena, 1000)));
   EXPECT_TRUE(cg.addVertex(ref));
   EXPECT_TRUE(cg.addVertex(v1));
   EXPECT_TRUE(cg.addVertex(v2));
@@ -180,9 +215,9 @@ TEST(CircuitTest, FloatingNodesAreUnderdetermined) {
 // TODO: update these files
 TEST(CircuitTest, BasicCircuitFromProtobuf) {
   auto cgmUnsolved = GetMessageFromJsonFile("001-unsolved.json");
-  auto cgOptionalUnsolved = CircuitGraph::fromProto(cgmUnsolved);
-  ASSERT_TRUE(cgOptionalUnsolved.has_value());
-  auto cgUnsolved = std::move(cgOptionalUnsolved.value());
+  Arena arena;
+  auto* cgUnsolved = CircuitGraph::fromProto(cgmUnsolved, arena);
+  ASSERT_NE(cgUnsolved, nullptr);
   auto result = cgUnsolved->solveCircuit();
   ASSERT_TRUE(result.has_value());
 
@@ -192,7 +227,8 @@ TEST(CircuitTest, BasicCircuitFromProtobuf) {
 
 // TODO: mock the UUID generation for better consistency
 TEST(CircuitTest, BasicCircuitToProtobuf) {
-  CircuitGraph cg;
+  Arena arena;
+  CircuitGraph cg{arena};
   auto gen = getUuidGenerator();
   uuids::uuid vertexId0 = gen();
   uuids::uuid vertexId1 = gen();
@@ -200,12 +236,15 @@ TEST(CircuitTest, BasicCircuitToProtobuf) {
   uuids::uuid edgeId0 = gen();
   uuids::uuid edgeId1 = gen();
   uuids::uuid edgeId2 = gen();
-  Vertex ref(vertexId0, 0);
-  Vertex v1(vertexId1);
-  Vertex v2(vertexId2);
-  Edge vs = Edge(edgeId0, VoltageSource({.from = ref, .to = v1}, 5));
-  Edge r1 = Edge(edgeId1, Resistor({.from = v1, .to = v2}, 2));
-  Edge r2 = Edge(edgeId2, Resistor({.from = v2, .to = ref}, 3));
+  Vertex ref(arena, vertexId0, 0);
+  Vertex v1(arena, vertexId1);
+  Vertex v2(arena, vertexId2);
+  Edge vs(arena, edgeId0,
+          VoltageSource({.from = ref, .to = v1}, Expression(arena, 5)));
+  Edge r1(arena, edgeId1,
+          Resistor({.from = v1, .to = v2}, Expression(arena, 2)));
+  Edge r2(arena, edgeId2,
+          Resistor({.from = v2, .to = ref}, Expression(arena, 3)));
   EXPECT_TRUE(cg.addVertex(ref));
   EXPECT_TRUE(cg.addVertex(v1));
   EXPECT_TRUE(cg.addVertex(v2));
@@ -221,4 +260,5 @@ TEST(CircuitTest, BasicCircuitToProtobuf) {
   ASSERT_TRUE(status.ok());
 }
 
-// TEST(CircuitTest, LargeCircuit) {}
+// NOLINTEND(readability-magic-numbers)
+// NOLINTEND(cppcoreguidelines-avoid-magic-numbers)

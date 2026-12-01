@@ -10,11 +10,13 @@
 #include <utility>
 #include <vector>
 
+#include "circuit_solver/arena.h"
 #include "circuit_solver/config.h"
 #include "circuit_solver/errors.h"
 #include "circuit_solver/expression.h"
 #include "circuit_solver/expressionNode.h"
 
+using circuitsolver::Arena;
 using circuitsolver::constants::solutionCostThreshold;
 using circuitsolver::errors::Error;
 using circuitsolver::errors::ErrorType;
@@ -99,46 +101,53 @@ class FailingPartitionSolver : public PartitionSolver {
 };
 
 /// Solves an expression with two conditions, which has four partitions
-auto solveWithCosts(std::vector<std::optional<double>> costs)
+auto solveWithCosts(Arena& arena, std::vector<std::optional<double>> costs)
     -> std::expected<Solution, Error> {
-  auto x = Expression{};
-  auto y = Expression{};
-  auto expression = Expression::makeConditional(x > Expression(0.0), x, y) +
-                    Expression::makeConditional(y > Expression(0.0), y, x);
+  auto x = Expression{arena};
+  auto y = Expression{arena};
+  auto expression =
+      Expression::makeConditional(x > Expression(arena, 0.0), x, y) +
+      Expression::makeConditional(y > Expression(arena, 0.0), y, x);
   auto solver = Solver{std::make_unique<FakePartitionSolver>(std::move(costs))};
   return solver.Solve({expression});
 }
 }  // namespace
 
 TEST(SolverTest, ChoosesLowestCostSolution) {
-  auto result = solveWithCosts({1e-10, 1e-12, 1e-11, 1.0});
+  Arena arena;
+  auto result = solveWithCosts(arena, {1e-10, 1e-12, 1e-11, 1.0});
   ASSERT_TRUE(result) << result.error().message();
   EXPECT_EQ(result->getCost(), 1e-12);
 }
 
 TEST(SolverTest, SkipsFailedPartitions) {
-  auto result = solveWithCosts({std::nullopt, std::nullopt, 1e-12, 1e-10});
+  Arena arena;
+  auto result =
+      solveWithCosts(arena, {std::nullopt, std::nullopt, 1e-12, 1e-10});
   ASSERT_TRUE(result) << result.error().message();
   EXPECT_EQ(result->getCost(), 1e-12);
 }
 
 TEST(SolverTest, NoSolutionWhenAllPartitionsFail) {
-  auto result =
-      solveWithCosts({std::nullopt, std::nullopt, std::nullopt, std::nullopt});
+  Arena arena;
+  auto result = solveWithCosts(
+      arena, {std::nullopt, std::nullopt, std::nullopt, std::nullopt});
   ASSERT_FALSE(result);
   EXPECT_EQ(result.error().type(), ErrorType::NoSolution);
 }
 
 TEST(SolverTest, NoSolutionWhenBestCostExceedsThreshold) {
+  Arena arena;
   auto cost = solutionCostThreshold * 2;
-  auto result = solveWithCosts({cost, cost * 2, std::nullopt, cost * 3});
+  auto result = solveWithCosts(arena, {cost, cost * 2, std::nullopt, cost * 3});
   ASSERT_FALSE(result);
   EXPECT_EQ(result.error().type(), ErrorType::NoSolution);
 }
 
 TEST(LinearPartitionSolverTest, SolvesLinearSystem) {
-  auto x = Expression{};
-  auto y = Expression{};
+  Arena arena;
+  auto x = Expression{arena};
+  auto y = Expression{arena};
   auto result = LinearPartitionSolver{}.Solve({x + y - 3, x - y - 1}, {});
   ASSERT_TRUE(result) << result.error().message();
   EXPECT_LT(result->getCost(), solutionCostThreshold);
@@ -147,13 +156,14 @@ TEST(LinearPartitionSolverTest, SolvesLinearSystem) {
 }
 
 TEST(LinearPartitionSolverTest, SolvesSubstitutedSubexpressions) {
-  auto x = Expression{};
-  auto y = Expression{};
-  auto z = Expression{};
-  auto one = Expression{1.0};
+  Arena arena;
+  auto x = Expression{arena};
+  auto y = Expression{arena};
+  auto z = Expression{arena};
+  auto one = Expression{arena, 1.0};
   // 1/(1 + 1/y) and exp(z) are each replaced with a single unknown
   auto result = LinearPartitionSolver{}.Solve(
-      {x + one / (one + one / y) - 3, x - Expression(2.5),
+      {x + one / (one + one / y) - 3, x - Expression(arena, 2.5),
        circuitsolver::expression::exp(z) * 2 + x - 4.5},
       {});
   ASSERT_TRUE(result) << result.error().message();
@@ -166,23 +176,26 @@ TEST(LinearPartitionSolverTest, SolvesSubstitutedSubexpressions) {
 }
 
 TEST(LinearPartitionSolverTest, RejectsNonLinearSystem) {
-  auto x = Expression{};
-  auto y = Expression{};
+  Arena arena;
+  auto x = Expression{arena};
+  auto y = Expression{arena};
   auto result = LinearPartitionSolver{}.Solve({x * y - 1, x - 1}, {});
   ASSERT_FALSE(result);
   EXPECT_EQ(result.error().type(), ErrorType::InvalidInput);
 }
 
 TEST(LinearPartitionSolverTest, RejectsUnderdeterminedSystem) {
-  auto x = Expression{};
-  auto y = Expression{};
+  Arena arena;
+  auto x = Expression{arena};
+  auto y = Expression{arena};
   auto result = LinearPartitionSolver{}.Solve({x + y - 1}, {});
   ASSERT_FALSE(result);
   EXPECT_EQ(result.error().type(), ErrorType::UnderdeterminedSystem);
 }
 
 TEST(LinearPartitionSolverTest, RejectsKernelValueOutsideRange) {
-  auto x = Expression{};
+  Arena arena;
+  auto x = Expression{arena};
   // exp(x) = -1 has no solution
   auto result = LinearPartitionSolver{}.Solve(
       {circuitsolver::expression::exp(x) + 1}, {});
@@ -191,10 +204,11 @@ TEST(LinearPartitionSolverTest, RejectsKernelValueOutsideRange) {
 }
 
 TEST(LinearPartitionSolverTest, SolverChoosesConsistentPartition) {
-  auto x = Expression{};
+  Arena arena;
+  auto x = Expression{arena};
   // x > 0 gives x = 2. x <= 0 gives x = 3, which contradicts its partition
   auto expression =
-      Expression::makeConditional(x > Expression(0.0), x - 2, x - 3);
+      Expression::makeConditional(x > Expression(arena, 0.0), x - 2, x - 3);
   auto solver = Solver{std::make_unique<LinearPartitionSolver>()};
   auto result = solver.Solve({expression});
   ASSERT_TRUE(result) << result.error().message();
@@ -203,28 +217,32 @@ TEST(LinearPartitionSolverTest, SolverChoosesConsistentPartition) {
 }
 
 TEST(HybridPartitionSolverTest, UsesLinearSolverForLinearPartitions) {
-  auto x = Expression{};
-  auto y = Expression{};
+  Arena arena;
+  auto x = Expression{arena};
+  auto y = Expression{arena};
   EXPECT_EQ(countHybridCalls({x + y - 3, x - y - 1}), std::pair(1, 0));
 }
 
 TEST(HybridPartitionSolverTest, UsesNonLinearSolverForNonLinearPartitions) {
-  auto x = Expression{};
-  auto y = Expression{};
+  Arena arena;
+  auto x = Expression{arena};
+  auto y = Expression{arena};
   EXPECT_EQ(countHybridCalls({x * y - 2, x - 1}), std::pair(0, 1));
 }
 
 TEST(HybridPartitionSolverTest, ChoosesSolverPerPartition) {
-  auto x = Expression{};
-  auto y = Expression{};
+  Arena arena;
+  auto x = Expression{arena};
+  auto y = Expression{arena};
   // Linear when x > 0, non-linear otherwise
   auto expression =
-      Expression::makeConditional(x > Expression(0.0), x - 2, x * y - 2);
+      Expression::makeConditional(x > Expression(arena, 0.0), x - 2, x * y - 2);
   EXPECT_EQ(countHybridCalls({expression, y - 1}), std::pair(1, 1));
 }
 
 TEST(SolverTest, ReportsUnderdeterminedSystemWhenNoPartitionIsSolved) {
-  auto x = Expression{};
+  Arena arena;
+  auto x = Expression{arena};
   auto solver = Solver{std::make_unique<FailingPartitionSolver>(
       ErrorType::UnderdeterminedSystem)};
   auto result = solver.Solve({x});
@@ -233,8 +251,9 @@ TEST(SolverTest, ReportsUnderdeterminedSystemWhenNoPartitionIsSolved) {
 }
 
 TEST(SolverTest, ReportsUnderdeterminedLinearSystem) {
-  auto x = Expression{};
-  auto y = Expression{};
+  Arena arena;
+  auto x = Expression{arena};
+  auto y = Expression{arena};
   auto result = Solver{}.Solve({x + y - 1});
   ASSERT_FALSE(result);
   EXPECT_EQ(result.error().type(), ErrorType::UnderdeterminedSystem);

@@ -2,10 +2,13 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <ostream>
 #include <span>
 #include <unordered_map>
+
+#include "circuit_solver/arena.h"
 
 class BinaryOpNode;
 class ExpressionNode;
@@ -14,16 +17,11 @@ class UnaryOpNode;
 class VariableNode;
 class Condition;
 
-// NOTE: if this class needs to have improved performance, we can do the
-// following:
-//  - Make all std::shared_ptr std::unique_ptr or raw pointers with a recursive
-//    destructor for ExpressionNodes
-//  - Switch double value in VariableNodes to std::shared_ptr<double> value
-//  - That way we have many fewer reference counted pointers using atomic
-//    operations while preserving the desired behaviour for unknowns
+// ExpressionNodes are owned by a `circuitsolver::Arena`, so they are referred
+// to with raw pointers
 
 using ExpressionMap = std::unordered_map<const double*, size_t>;
-using ExpressionNodePtr = std::shared_ptr<ExpressionNode>;
+using ExpressionNodePtr = ExpressionNode*;
 using ConditionMap = std::unordered_map<std::shared_ptr<const Condition>, bool>;
 
 namespace expressionNode {
@@ -42,9 +40,6 @@ class ExpressionNode {
     Variable,
   };
 
-  /// virtual destructor to enable dynamic dispatch
-  virtual ~ExpressionNode() = default;
-
   /// Prints the node to `out`
   /// @param out the stream to print to
   /// @return `out`
@@ -53,6 +48,8 @@ class ExpressionNode {
   [[nodiscard]] virtual auto kind() const -> Kind = 0;
 
  protected:
+  /// destructor to enable dynamic dispatch
+  ~ExpressionNode() = default;
   ExpressionNode() = default;
   ExpressionNode(const ExpressionNode& other) = default;
   auto operator=(const ExpressionNode& other) -> ExpressionNode& = default;
@@ -61,7 +58,7 @@ class ExpressionNode {
 };
 
 /// A Binary operation node in the AST
-class BinaryOpNode : public ExpressionNode {
+class BinaryOpNode final : public ExpressionNode {
  public:
   /// Types of binary operations
   enum class Op : uint8_t { MUL, DIV, ADD, SUB };
@@ -85,6 +82,10 @@ class BinaryOpNode : public ExpressionNode {
 
   /// The type of operation
   Op op;
+
+  static auto isClassFor(const ExpressionNode* value) -> bool {
+    return value->kind() == ExpressionNode::Kind::BinaryOp;
+  }
 };
 
 /// A Binary operation node in the AST that return a boolean value.
@@ -96,12 +97,18 @@ class Condition {
 
   /// Creates a `Condition`
   ///
+  /// @param arena the arena to allocate the condition's nodes in
   /// @param lhs the left hand side of the operation
   /// @param rhs the right hand side of the operation
   /// @param op the type of operation
-  Condition(const ExpressionNodePtr& lhs, const ExpressionNodePtr& rhs, Op op);
+  Condition(circuitsolver::Arena& arena, ExpressionNodePtr lhs,
+            ExpressionNodePtr rhs, Op op);
 
-  [[nodiscard]] auto getError() const -> std::shared_ptr<BinaryOpNode>;
+  /// Gets the node equal to `val - constraint`
+  [[nodiscard]] auto getError() const -> ExpressionNodePtr;
+
+  /// Gets the arena this condition's nodes are allocated in
+  [[nodiscard]] auto getArena() const -> circuitsolver::Arena&;
 
   /// Gets the unknown that `getError` equates with the value of this condition.
   /// Bounding it during optimization bounds the value of this condition
@@ -120,16 +127,22 @@ class Condition {
 
   /// A variable node that should be equal in value to val. This allows us to
   /// put constraints on val during optimization
-  std::shared_ptr<VariableNode> constraint;
+  VariableNode* constraint;
+
+  /// `val - constraint`
+  ExpressionNodePtr error;
 
   /// Whether to consider the condition true if val == 0
   bool includeZero;
+
+  /// The arena `val`, `constraint`, and `error` are allocated in
+  std::reference_wrapper<circuitsolver::Arena> arena;
   friend auto operator<<(std::ostream& out, const Condition& condition)
       -> std::ostream&;
 };
 
 /// A Ternary operation node in the AST
-class TernaryOpNode : public ExpressionNode {
+class TernaryOpNode final : public ExpressionNode {
  public:
   /// Creates a `TernaryOpNode`
   ///
@@ -151,10 +164,14 @@ class TernaryOpNode : public ExpressionNode {
 
   /// The expression to evaluate if `condition` is false
   ExpressionNodePtr valIfFalse;
+
+  static auto isClassFor(const ExpressionNode* value) -> bool {
+    return value->kind() == ExpressionNode::Kind::TernaryOp;
+  }
 };
 
 /// A Unary operation node in the AST
-class UnaryOpNode : public ExpressionNode {
+class UnaryOpNode final : public ExpressionNode {
  public:
   /// Types of unary operations
   enum class Op : uint8_t { EXP, NEG };
@@ -174,10 +191,14 @@ class UnaryOpNode : public ExpressionNode {
 
   /// The type of operation
   Op op;
+
+  static auto isClassFor(const ExpressionNode* value) -> bool {
+    return value->kind() == ExpressionNode::Kind::UnaryOp;
+  }
 };
 
 /// A node representing a single known or unknown value in the AST
-class VariableNode : public ExpressionNode {
+class VariableNode final : public ExpressionNode {
  public:
   /// Creates a `VariableNode` representing an unknown
   VariableNode();
@@ -196,6 +217,10 @@ class VariableNode : public ExpressionNode {
 
   /// Is the value known or does this node represent an unknown
   bool known;
+
+  static auto isClassFor(const ExpressionNode* value) -> bool {
+    return value->kind() == ExpressionNode::Kind::Variable;
+  }
 };
 
 auto operator<<(std::ostream& out, const ExpressionNodePtr& node)

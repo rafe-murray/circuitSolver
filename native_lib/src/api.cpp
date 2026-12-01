@@ -16,6 +16,7 @@
 #include <unordered_map>
 #include <utility>
 
+#include "circuit_solver/arena.h"
 #include "circuit_solver/c_errors.h"
 #include "circuit_solver/circuitGraph.h"
 #include "circuit_solver/errors.h"
@@ -49,12 +50,13 @@ auto solveGraphFromBuffer(void* inputBuffer, int inputLength,
                           void** outputBuffer, int* outputLength)
     -> circuitsolver_error_t {
   using namespace circuitsolver;
-  proto::CircuitGraph message;
-  bool success = message.ParseFromArray(inputBuffer, inputLength);
+  Arena arena{};
+  auto* message = arena.create<proto::CircuitGraph>();
+  bool success = message->ParseFromArray(inputBuffer, inputLength);
   if (!success) {
     return CIRCUITSOLVER_ERROR_INVALID_INPUT;
   }
-  auto maybeOutput = solveCircuit(message);
+  auto maybeOutput = solveCircuit(*message, arena);
   if (!maybeOutput) {
     const auto& error = maybeOutput.error();
     return static_cast<circuitsolver_error_t>(std::to_underlying(error.type()));
@@ -77,13 +79,13 @@ auto solveGraphFromBuffer(void* inputBuffer, int inputLength,
 auto solveGraphFromJson(const char* inputJson, char** outputJson)
     -> circuitsolver_error_t {
   using namespace circuitsolver;
-  proto::CircuitGraph message;
-  auto status =
-      google::protobuf::json::JsonStringToMessage(inputJson, &message);
+  Arena arena{};
+  auto* message = arena.create<proto::CircuitGraph>();
+  auto status = google::protobuf::json::JsonStringToMessage(inputJson, message);
   if (!status.ok()) {
     return CIRCUITSOLVER_ERROR_INVALID_INPUT;
   }
-  auto maybeOutput = solveCircuit(message);
+  auto maybeOutput = solveCircuit(*message, arena);
   if (!maybeOutput) {
     const auto& error = maybeOutput.error();
     return static_cast<circuitsolver_error_t>(std::to_underlying(error.type()));
@@ -105,31 +107,36 @@ auto solveGraphFromJson(const char* inputJson, char** outputJson)
 
 namespace circuitsolver {
 
-auto solveCircuit(const proto::CircuitGraph& input)
+auto solveCircuit(const proto::CircuitGraph& input, Arena& arena)
     -> std::expected<proto::CircuitGraph, Error> {
-  std::optional<std::unique_ptr<circuitgraph::CircuitGraph>>
-      optionalCircuitGraph = circuitgraph::CircuitGraph::fromProto(input);
-  if (!optionalCircuitGraph.has_value()) {
+  auto* circuitGraph = circuitgraph::CircuitGraph::fromProto(input, arena);
+  if (circuitGraph == nullptr) {
     return std::unexpected{Error{
         errors::ErrorType::InvalidInput,
         "Protobuf did not match the expected schema for a circuit graph"}};
   }
-  std::unique_ptr<circuitgraph::CircuitGraph> circuitGraph =
-      std::move(optionalCircuitGraph.value());
   return circuitGraph->solveCircuit().transform(
       [](const circuitgraph::CircuitGraph& graph) -> proto::CircuitGraph {
         return graph.toProto();
       });
 }
+
+auto solveCircuit(const proto::CircuitGraph& input)
+    -> std::expected<proto::CircuitGraph, Error> {
+  Arena arena{};
+  return solveCircuit(input, arena);
+}
+
 auto solveGraphFromJson(std::string_view input)
     -> std::expected<std::string, Error> {
-  proto::CircuitGraph message;
-  auto status = google::protobuf::json::JsonStringToMessage(input, &message);
+  Arena arena{};
+  auto* message = arena.create<proto::CircuitGraph>();
+  auto status = google::protobuf::json::JsonStringToMessage(input, message);
   if (!status.ok()) {
     return std::unexpected{Error{errors::ErrorType::InvalidInput,
                                  fmt::format("Invalid input json: {}", input)}};
   }
-  auto maybeOutput = solveCircuit(message);
+  auto maybeOutput = solveCircuit(*message, arena);
   if (!maybeOutput) {
     return std::unexpected{maybeOutput.error()};
   }
@@ -146,8 +153,9 @@ auto solveGraphFromJson(std::string_view input)
 
 auto solveGraphFromString(std::string_view input)
     -> std::expected<std::string, Error> {
-  proto::CircuitGraph message;
-  bool success = message.ParseFromString(input);
+  Arena arena{};
+  auto* message = arena.create<proto::CircuitGraph>();
+  bool success = message->ParseFromString(input);
   if (!success) {
     return std::unexpected{
         Error{
@@ -156,7 +164,7 @@ auto solveGraphFromString(std::string_view input)
         },
     };
   }
-  auto maybeOutput = solveCircuit(message);
+  auto maybeOutput = solveCircuit(*message, arena);
   if (!maybeOutput) {
     return std::unexpected{maybeOutput.error()};
   }

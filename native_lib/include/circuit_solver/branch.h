@@ -1,7 +1,6 @@
 #pragma once
 
-#include <memory>
-
+#include "circuit_solver/arena.h"
 #include "circuit_solver/expression.h"
 #include "circuit_solver/proto.h"
 #include "circuit_solver/vertex.h"
@@ -19,10 +18,6 @@ struct BranchConnections {
 class Branch {
  public:
   virtual ~Branch() = default;
-  /// Creates a copy of this `Branch`. This is needed when storing a `Branch`
-  /// with a `std::unique_ptr`
-  /// @return a copy of this `Branch`'s value
-  [[nodiscard]] virtual auto copy() const -> std::unique_ptr<Branch> = 0;
   /// Get the `Vertex` this branch comes from (following the conventional
   /// current direction)
   auto getFrom() const -> Vertex;
@@ -57,6 +52,9 @@ class Branch {
   /// @param other the `Branch` to move
   auto operator=(Branch&& other) -> Branch& = default;
 
+  /// Gets the arena this branch's expressions are allocated in
+  [[nodiscard]] auto getArena() const -> Arena&;
+
  private:
   /// The connections to `Vertex`es for this `Branch`
   BranchConnections connections;
@@ -65,9 +63,7 @@ class Branch {
 /// A current source
 class CurrentSource : public Branch {
  public:
-  auto copy() const -> std::unique_ptr<Branch> override;
-  explicit CurrentSource(const BranchConnections& connections,
-                         Expression current = {});
+  CurrentSource(const BranchConnections& connections, Expression current);
   auto getCurrent() const -> Expression override;
   auto getConstraint() const -> Expression override;
   void toProto(proto::Edge* proto) const override;
@@ -80,16 +76,15 @@ class CurrentSource : public Branch {
 
 /// Parameters needed to define an ideal diode
 struct IdealDiodeParameters {
-  Expression voltage = {};
-  Expression current = {};
+  Expression voltage;
+  Expression current;
 };
 
 /// An ideal diode
 class IdealDiode : public Branch {
  public:
-  auto copy() const -> std::unique_ptr<Branch> override;
-  explicit IdealDiode(const BranchConnections& connections,
-                      IdealDiodeParameters parameters = {});
+  IdealDiode(const BranchConnections& connections,
+             IdealDiodeParameters parameters);
 
   auto getCurrent() const -> Expression override;
   auto getConstraint() const -> Expression override;
@@ -103,15 +98,14 @@ class IdealDiode : public Branch {
 
 /// Parameters needed to define a real diode
 struct RealDiodeParameters {
-  Expression i0 = {};
-  Expression n = {};
-  Expression vt = {};
+  Expression i0;
+  Expression n;
+  Expression vt;
 };
 
 /// A real diode
 class RealDiode : public Branch {
  public:
-  auto copy() const -> std::unique_ptr<Branch> override;
   RealDiode(const BranchConnections& connections,
             RealDiodeParameters parameters);
   auto getCurrent() const -> Expression override;
@@ -124,9 +118,7 @@ class RealDiode : public Branch {
 /// A resistor
 class Resistor : public Branch {
  public:
-  auto copy() const -> std::unique_ptr<Branch> override;
-  explicit Resistor(const BranchConnections& connections,
-                    Expression resistance = {});
+  Resistor(const BranchConnections& connections, Expression resistance);
   // The resistance of the resistor in the branch, in Ohms
   Expression resistance;
   auto getCurrent() const -> Expression override;
@@ -136,9 +128,7 @@ class Resistor : public Branch {
 
 class VoltageSource : public Branch {
  public:
-  auto copy() const -> std::unique_ptr<Branch> override;
-  explicit VoltageSource(const BranchConnections& connections,
-                         Expression voltage = {});
+  VoltageSource(const BranchConnections& connections, Expression voltage);
   // The voltage gain from the from to to, in Volts
   Expression voltage;
   Expression current;
@@ -149,17 +139,15 @@ class VoltageSource : public Branch {
 
 /// Parameters needed to describe a Zener diode
 struct ZenerDiodeParameters {
-  Expression izt = {};
-  Expression rzt = {};
-  Expression vzt = {};
+  Expression izt;
+  Expression rzt;
+  Expression vzt;
 };
 
 /// A Zener diode
 class ZenerDiode : public Branch {
  public:
-  auto copy() const -> std::unique_ptr<Branch> override;
-  explicit ZenerDiode(BranchConnections connections,
-                      ZenerDiodeParameters parameters = {});
+  ZenerDiode(BranchConnections connections, ZenerDiodeParameters parameters);
 
   auto getCurrent() const -> Expression override;
 

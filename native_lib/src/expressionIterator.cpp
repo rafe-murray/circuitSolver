@@ -3,6 +3,7 @@
 #include <memory>
 #include <utility>
 
+#include "circuit_solver/cast.h"
 #include "circuit_solver/expressionNode.h"
 namespace circuitsolver::expression {
 ExpressionIterator::ExpressionIterator(const ExpressionNodePtr& root) {
@@ -38,7 +39,7 @@ void ExpressionIterator::advance() {
     Frame f = std::move(stack.top());
     stack.pop();
     if (f.expanded) {  // all children already emitted
-      current = std::move(f.node);
+      current = f.node;
       return;
     }
     if (!visited.insert(f.node).second) {  // already handled via another parent
@@ -46,17 +47,17 @@ void ExpressionIterator::advance() {
     }
     ExpressionNodePtr node = f.node;
     // Re-push this node so it is emitted after its children
-    stack.push({.node = std::move(f.node), .expanded = true});
+    stack.push({.node = f.node, .expanded = true});
     // Push children onto the stack
     switch (node->kind()) {
       case ExpressionNode::Kind::BinaryOp: {
-        auto binOp = std::static_pointer_cast<BinaryOpNode>(node);
+        auto* binOp = circuitsolver::dyn_cast<BinaryOpNode>(node);
         insertIfNotVisited(binOp->lhs);
         insertIfNotVisited(binOp->rhs);
         break;
       }
       case ExpressionNode::Kind::TernaryOp: {
-        auto ternOp = std::static_pointer_cast<TernaryOpNode>(node);
+        auto* ternOp = circuitsolver::dyn_cast<TernaryOpNode>(node);
         insertIfNotVisited(ternOp->valIfTrue);
         insertIfNotVisited(ternOp->valIfFalse);
         insertIfNotVisited(ternOp->condition->val);
@@ -64,7 +65,7 @@ void ExpressionIterator::advance() {
         break;
       }
       case ExpressionNode::Kind::UnaryOp: {
-        auto unOp = std::static_pointer_cast<UnaryOpNode>(node);
+        auto* unOp = circuitsolver::dyn_cast<UnaryOpNode>(node);
         insertIfNotVisited(unOp->operand);
         break;
       }

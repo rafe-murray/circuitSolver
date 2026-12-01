@@ -2,10 +2,11 @@
 
 #include <stduuid/uuid.h>
 
-#include <memory>
+#include <memory_resource>
 #include <optional>
 #include <unordered_map>
 
+#include "circuit_solver/arena.h"
 #include "circuit_solver/branch.h"
 #include "circuit_solver/expression.h"
 #include "circuit_solver/proto.h"
@@ -18,19 +19,20 @@ using circuitsolver::vertex::Vertex;
 using circuitsolver::vertex::VertexMap;
 
 /// Represents a circuit component
+///
+/// The `Branch` is owned by an `Arena`, so copies of an `Edge` share it
 class Edge {
  public:
   /// Creates a new `Edge`
-  Edge(uuids::uuid id, std::unique_ptr<Branch> branch);
-  template <typename T>
-  Edge(uuids::uuid id, const T& branch)
-      : id(id), branch(std::make_unique<T>(branch)) {};
+  ///
+  /// @param id the id of the edge
+  /// @param branch the branch of the edge, allocated in an `Arena`
+  Edge(uuids::uuid id, Branch* branch);
 
-  Edge(const Edge& other);
-  auto operator=(const Edge& other) -> Edge&;
-  Edge(Edge&& rhs) noexcept = default;
-  auto operator=(Edge&& other) noexcept -> Edge& = default;
-  ~Edge() = default;
+  /// Creates a new `Edge` with a copy of `branch` allocated in `arena`
+  template <typename T>
+  Edge(Arena& arena, uuids::uuid id, const T& branch)
+      : id(id), branch(arena.create<T>(branch)) {};
 
   [[nodiscard]] auto getId() const -> uuids::uuid;
   [[nodiscard]] auto getFrom() const -> Vertex;
@@ -43,15 +45,16 @@ class Edge {
 
   [[nodiscard]] auto getConstraint() const -> Expression;
   void toProto(proto::Edge* proto);
-  static auto fromProto(const proto::Edge& proto, const VertexMap& vertices)
-      -> std::optional<Edge>;
+  static auto fromProto(const proto::Edge& proto, const VertexMap& vertices,
+                        Arena& arena) -> std::optional<Edge>;
 
  private:
   // Identifier for the branch, should be unique to a graph
   uuids::uuid id;
-  std::unique_ptr<Branch> branch;
+  Branch* branch;
 };
 
-using EdgeMap = std::unordered_map<uuids::uuid, std::unique_ptr<Edge>>;
+/// Map of edge id to an `Edge` allocated in an `Arena`
+using EdgeMap = std::pmr::unordered_map<uuids::uuid, Edge*>;
 
 }  // namespace circuitsolver::edge

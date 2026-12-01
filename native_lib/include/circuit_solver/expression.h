@@ -6,6 +6,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <optional>
@@ -15,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+#include "circuit_solver/arena.h"
+#include "circuit_solver/cast.h"
 #include "circuit_solver/expressionIterator.h"
 #include "circuit_solver/expressionNode.h"
 
@@ -98,7 +101,7 @@ auto isLinear(const std::vector<Expression>& expressions,
 /// Exponentiates an expression
 ///
 /// @return an Expression representing e^this
-auto exp(Expression arg) -> Expression;
+auto exp(const Expression& arg) -> Expression;
 
 /// Represents an arithmetic expression that can be built with variables of
 /// unknown values
@@ -109,44 +112,64 @@ auto exp(Expression arg) -> Expression;
 /// while building the expression tree. Additionally, this would allow us to use
 /// this class more generally for things like symbolic differentiation, etc.
 /// TODO: support additional assignment operators
-/// TODO: support operators between int/double and Expression
+///
+/// The nodes of an Expression are allocated in a `circuitsolver::Arena`, which
+/// must outlive the Expression. All Expressions combined with one another must
+/// share an arena
 class Expression {
  public:
+  using allocator_type = std::pmr::polymorphic_allocator<>;
   /// Creates an expression that consists of a single unknown value
-  Expression();
+  ///
+  /// @param arena the arena to allocate the expression in
+  explicit Expression(circuitsolver::Arena& arena);
 
   /// Creates an expression with a single known value
   ///
+  /// @param arena the arena to allocate the expression in
   /// @param value the value of the resultant Expression
-  Expression(double value);
+  Expression(circuitsolver::Arena& arena, double value);
+
+  /// Gets the arena this expression is allocated in
+  [[nodiscard]] auto getArena() const -> circuitsolver::Arena&;
 
   /// Adds two expressions
   ///
   /// @param rhs the expression to add to this one
   /// @return a new Expression that represents this + rhs
-  auto operator+(Expression rhs) const -> Expression;
+  auto operator+(const Expression& rhs) const -> Expression;
 
   /// Subtracts two expressions
   ///
   /// @param rhs the expression to subtract from this one
   /// @return a new Expression that represents `this - rhs`
-  auto operator-(Expression rhs) const -> Expression;
+  auto operator-(const Expression& rhs) const -> Expression;
 
   /// Multiplies two expressions
   ///
   /// @param rhs - the expression to multiply by this one
   /// @return a new Expression that represents this * rhs
-  auto operator*(Expression rhs) const -> Expression;
+  auto operator*(const Expression& rhs) const -> Expression;
 
   /// Divides two expressions
   ///
   /// @param rhs - the expression to divide this one by
   /// @return a new Expression that represents this / rhs
-  auto operator/(Expression rhs) const -> Expression;
+  auto operator/(const Expression& rhs) const -> Expression;
 
   /// Negates an expression
   /// @return a new Expression that represents -this
   auto operator-() const -> Expression;
+
+  // Arithmetic with known values, allocated in this expression's arena
+  auto operator+(double rhs) const -> Expression;
+  auto operator-(double rhs) const -> Expression;
+  auto operator*(double rhs) const -> Expression;
+  auto operator/(double rhs) const -> Expression;
+  friend auto operator+(double lhs, const Expression& rhs) -> Expression;
+  friend auto operator-(double lhs, const Expression& rhs) -> Expression;
+  friend auto operator*(double lhs, const Expression& rhs) -> Expression;
+  friend auto operator/(double lhs, const Expression& rhs) -> Expression;
 
   auto operator=(double rhs) -> Expression&;
 
@@ -158,10 +181,15 @@ class Expression {
   auto operator<=(const Expression& rhs) const -> Condition;
   auto operator>(const Expression& rhs) const -> Condition;
   auto operator>=(const Expression& rhs) const -> Condition;
+  auto operator<(double rhs) const -> Condition;
+  auto operator<=(double rhs) const -> Condition;
+  auto operator>(double rhs) const -> Condition;
+  auto operator>=(double rhs) const -> Condition;
   // Condition operator!=(Expression rhs) const;
   // Condition equals(Expression rhs) const;
-  static auto makeConditional(const Condition& condition, Expression valIfTrue,
-                              Expression valIfFalse) -> Expression;
+  static auto makeConditional(const Condition& condition,
+                              const Expression& valIfTrue,
+                              const Expression& valIfFalse) -> Expression;
 
   /// Checks if two Expressions are equal
   ///
@@ -223,7 +251,7 @@ class Expression {
       assert(node);
       switch (node->kind()) {
         case ExpressionNode::Kind::BinaryOp: {
-          auto binOp = std::static_pointer_cast<BinaryOpNode>(node);
+          auto* binOp = dyn_cast<BinaryOpNode>(node);
           switch (binOp->op) {
             case BinaryOpNode::Op::MUL:
               values[binOp] = values[binOp->lhs] * values[binOp->rhs];
@@ -241,7 +269,7 @@ class Expression {
           break;
         }
         case ExpressionNode::Kind::TernaryOp: {
-          auto ternOp = std::static_pointer_cast<TernaryOpNode>(node);
+          auto* ternOp = dyn_cast<TernaryOpNode>(node);
           if (conditionMap.at(ternOp->condition)) {
             values[ternOp] = values[ternOp->valIfTrue];
           } else {
@@ -250,7 +278,7 @@ class Expression {
           break;
         }
         case ExpressionNode::Kind::UnaryOp: {
-          auto unOp = std::static_pointer_cast<UnaryOpNode>(node);
+          auto* unOp = dyn_cast<UnaryOpNode>(node);
           switch (unOp->op) {
             case UnaryOpNode::Op::EXP:
               values[unOp] = ceres::exp(values[unOp->operand]);
@@ -262,7 +290,7 @@ class Expression {
           break;
         }
         case ExpressionNode::Kind::Variable: {
-          auto variable = std::static_pointer_cast<VariableNode>(node);
+          auto* variable = dyn_cast<VariableNode>(node);
           if (variable->known) {
             values[variable] = T(variable->value);
           } else {
@@ -325,7 +353,7 @@ class Expression {
 
   class NodeTraversal {
    public:
-    explicit NodeTraversal(ExpressionNodePtr root) : root(std::move(root)) {}
+    explicit NodeTraversal(ExpressionNodePtr root) : root(root) {}
     auto begin() -> ExpressionIterator { return ExpressionIterator{root}; }
     static auto end() -> ExpressionIterator { return ExpressionIterator{}; }
 
@@ -334,9 +362,10 @@ class Expression {
   };
 
   auto nodes() const -> NodeTraversal { return NodeTraversal{root}; }
-  Expression(ExpressionNodePtr root);
+  Expression(Arena& arena, ExpressionNodePtr root);
 
   ExpressionNodePtr root;
+  std::reference_wrapper<Arena> arena;
 
   // Lazily computed values
   mutable std::shared_ptr<ExpressionMap> map;
@@ -345,7 +374,7 @@ class Expression {
 
   friend auto operator<<(std::ostream& out, const Expression& e)
       -> std::ostream&;
-  friend auto exp(Expression arg) -> Expression;
+  friend auto exp(const Expression& arg) -> Expression;
   friend auto linearize(const std::vector<Expression>& expressions,
                         const ConditionMap& conditionMap)
       -> std::optional<LinearSystem>;

@@ -1,18 +1,22 @@
 #ifndef EXPRESSION_COST_FUNCTOR_H
 #define EXPRESSION_COST_FUNCTOR_H
 
+#include <functional>
 #include <span>
 #include <utility>
 #include <vector>
 
+#include "circuit_solver/arena.h"
 #include "circuit_solver/expression.h"
 #include "circuit_solver/expressionNode.h"
 
 class ExpressionCostFunctor {
  public:
-  ExpressionCostFunctor(circuitsolver::expression::Expression expression,
+  ExpressionCostFunctor(circuitsolver::Arena& arena,
+                        circuitsolver::expression::Expression expression,
                         ExpressionMap map, ConditionMap conditionMap)
-      : expression(std::move(expression)),
+      : arena(arena),
+        expression(std::move(expression)),
         map(std::move(map)),
         conditionMap(std::move(conditionMap)) {}
 
@@ -34,6 +38,7 @@ class ExpressionCostFunctor {
   }
 
  private:
+  std::reference_wrapper<circuitsolver::Arena> arena;
   circuitsolver::expression::Expression expression;
   ExpressionMap map;
   ConditionMap conditionMap;

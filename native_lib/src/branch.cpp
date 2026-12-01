@@ -3,7 +3,6 @@
 #include <uuid.h>
 
 #include <cmath>
-#include <memory>
 #include <string>
 #include <utility>
 
@@ -19,7 +18,10 @@ Branch::Branch(BranchConnections connections)
     : connections(std::move(connections)) {}
 auto Branch::getFrom() const -> Vertex { return connections.from; }
 auto Branch::getTo() const -> Vertex { return connections.to; }
-auto Branch::getConstraint() const -> Expression { return 0; }
+auto Branch::getConstraint() const -> Expression { return {getArena(), 0.0}; }
+auto Branch::getArena() const -> Arena& {
+  return connections.from.getVoltage().getArena();
+}
 
 void Branch::toProto(proto::Edge* proto) const {
   std::string fromId = uuids::to_string(connections.from.getId());
@@ -29,12 +31,9 @@ void Branch::toProto(proto::Edge* proto) const {
   proto->set_current(this->getCurrent().evaluate());
 }
 
-auto CurrentSource::copy() const -> std::unique_ptr<Branch> {
-  return std::make_unique<CurrentSource>(*this);
-}
 CurrentSource::CurrentSource(const BranchConnections& connections,
                              Expression current)
-    : Branch(connections), current(std::move(current)) {}
+    : Branch(connections), voltage(getArena()), current(std::move(current)) {}
 auto CurrentSource::getCurrent() const -> Expression { return current; };
 auto CurrentSource::getConstraint() const -> Expression {
   return getFrom().getVoltage() + voltage - getTo().getVoltage();
@@ -44,22 +43,18 @@ void CurrentSource::toProto(proto::Edge* proto) const {
   proto->mutable_current_source()->set_voltage(voltage.evaluate());
 }
 
-auto IdealDiode::copy() const -> std::unique_ptr<Branch> {
-  return std::make_unique<IdealDiode>(*this);
-}
-
 IdealDiode::IdealDiode(const BranchConnections& connections,
                        IdealDiodeParameters parameters)
     : Branch(connections),
       parameters(std::move(parameters)),
       constraint(Expression::makeConditional(
-          this->parameters.current > Expression(0.0),
+          this->parameters.current > 0.0,
           getFrom().getVoltage() - getTo().getVoltage(),
           getFrom().getVoltage() - getTo().getVoltage() +
               this->parameters.voltage)),
       conditionalCurrent(Expression::makeConditional(
-          (getFrom().getVoltage() - getTo().getVoltage()) < Expression(0.0),
-          Expression(0.0), this->parameters.current)) {}
+          (getFrom().getVoltage() - getTo().getVoltage()) < 0.0,
+          Expression(getArena(), 0.0), this->parameters.current)) {}
 
 auto IdealDiode::getCurrent() const -> Expression { return conditionalCurrent; }
 
@@ -71,10 +66,6 @@ void IdealDiode::toProto(proto::Edge* proto) const {
 }
 
 // TODO: change
-
-auto RealDiode::copy() const -> std::unique_ptr<Branch> {
-  return std::make_unique<RealDiode>(*this);
-}
 
 RealDiode::RealDiode(const BranchConnections& connections,
                      RealDiodeParameters parameters)
@@ -93,10 +84,6 @@ void RealDiode::toProto(proto::Edge* proto) const {
   protoRealDiode->set_n(parameters.n.evaluate());
 }
 
-auto Resistor::copy() const -> std::unique_ptr<Branch> {
-  return std::make_unique<Resistor>(*this);
-}
-
 Resistor::Resistor(const BranchConnections& connections, Expression resistance)
     : Branch(connections), resistance(std::move(resistance)) {}
 
@@ -110,13 +97,9 @@ void Resistor::toProto(proto::Edge* proto) const {
   proto->mutable_resistor()->set_resistance(resistance.evaluate());
 }
 
-auto VoltageSource::copy() const -> std::unique_ptr<Branch> {
-  return std::make_unique<VoltageSource>(*this);
-}
-
 VoltageSource::VoltageSource(const BranchConnections& connections,
                              Expression voltage)
-    : Branch(connections), voltage(std::move(voltage)) {}
+    : Branch(connections), voltage(std::move(voltage)), current(getArena()) {}
 
 // The voltage gain getFrom() the getFrom() getTo() getTo(), in Volts
 auto VoltageSource::getCurrent() const -> Expression { return current; };
@@ -130,9 +113,6 @@ void VoltageSource::toProto(proto::Edge* proto) const {
   proto->mutable_voltage_source()->set_voltage(voltage.evaluate());
 }
 
-auto ZenerDiode::copy() const -> std::unique_ptr<Branch> {
-  return std::make_unique<ZenerDiode>(*this);
-}
 ZenerDiode::ZenerDiode(BranchConnections connections,
                        ZenerDiodeParameters parameters)
     : Branch(std::move(connections)), parameters(std::move(parameters)) {}
