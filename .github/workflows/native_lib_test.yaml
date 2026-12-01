@@ -70,7 +70,7 @@ jobs:
       - name: Generate Coverage Report
         run: |
           "llvm-profdata" merge -sparse native_lib/build/*.profraw -o coverage.profdata
-          "llvm-cov" export -format=lcov -instr-profile=coverage.profdata ./native_lib/build/circuitsolverTests > coverage.info
+          "llvm-cov" export -format=lcov -instr-profile=coverage.profdata ./native_lib/build/circuitsolverTests >coverage.info
 
       - uses: codecov/codecov-action@v7
         with:
@@ -108,6 +108,7 @@ jobs:
         id: review
         with:
           build_dir: ./native_lib/build
+          config_file: ./native_lib/.clang-tidy
 
       # Uploads an artefact containing clang_fixes.json
       - uses: ZedThree/clang-tidy-review/upload@v0.23.1
