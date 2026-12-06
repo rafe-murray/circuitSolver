@@ -1,7 +1,7 @@
 ARG VCPKG_CACHE_DIR=/cache/vcpkg
 
 # TODO: use debian 13
-FROM ubuntu:26.10 AS deps
+FROM ubuntu:27.04 AS deps
 
 ARG VCPKG_CACHE_DIR
 ENV VCPKG_DOWNLOADS=${VCPKG_CACHE_DIR}
