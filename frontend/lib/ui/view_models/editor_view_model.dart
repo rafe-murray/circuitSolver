@@ -64,39 +64,42 @@ class EditorViewModel extends _$EditorViewModel {
   UuidValue get id => circuitId;
 
   Future<void> addComponent(BranchModel branch) async {
-    _undoableCommand(() async {
+    await _undoableCommand(() async {
       print("Adding component of type $branch");
-      final from = await _createEndpoint(Offset(50, 50));
-      final to = await _createEndpoint(Offset(50, 100));
       final circuit = await circuitModel;
+      final from = _addEndpoint(circuit, Offset(50, 50));
+      final to = _addEndpoint(circuit, Offset(50, 100));
       circuit.components.add(
         ComponentModel(
-          id: ref.read(uuidProvider).v7obj(),
+          id: circuit.nextComponentId(),
           fromId: from.id,
           toId: to.id,
           branch: branch,
         ),
       );
-      ref.read(circuitRepositoryProvider).saveCircuit(circuit).valueOrThrow();
+      await ref
+          .read(circuitRepositoryProvider)
+          .saveCircuit(circuit)
+          .valueOrThrow();
     });
   }
 
   Future<void> addWire() async {
-    _undoableCommand(() async {
+    await _undoableCommand(() async {
       // TODO: don't harcode this
       final from = Offset(50, 50);
       final to = Offset(50, 100);
       final circuit = await circuitModel;
-      final endpoint1 = await _createEndpoint(from);
-      final endpoint2 = await _createEndpoint(to);
+      final endpoint1 = _addEndpoint(circuit, from);
+      final endpoint2 = _addEndpoint(circuit, to);
       circuit.wires.add(
         WireModel(
-          id: ref.read(uuidProvider).v7obj(),
+          id: circuit.nextWireId(),
           endpoint1Id: endpoint1.id,
           endpoint2Id: endpoint2.id,
         ),
       );
-      ref.read(circuitRepositoryProvider).saveCircuit(circuit);
+      await ref.read(circuitRepositoryProvider).saveCircuit(circuit);
     });
   }
 
@@ -105,8 +108,8 @@ class EditorViewModel extends _$EditorViewModel {
     return await circuitModel;
   }
 
-  Future<void> moveEndpoint(UuidValue endpointId, Offset newPos) async {
-    _undoableCommand(() async {
+  Future<void> moveEndpoint(EndpointId endpointId, Offset newPos) async {
+    await _undoableCommand(() async {
       final circuit = (await circuitModel);
 
       final endpoint = circuit.endpoints[endpointId];
@@ -115,20 +118,20 @@ class EditorViewModel extends _$EditorViewModel {
       }
       final newEndpoint = endpoint.copyWith(pos: newPos);
       circuit.endpoints.update(endpointId, (value) => newEndpoint);
-      ref.read(circuitRepositoryProvider).saveCircuit(circuit);
+      await ref.read(circuitRepositoryProvider).saveCircuit(circuit);
     });
   }
 
   Future<void> undo() async {
     assert(canUndo);
     final previousCircuit = _manager.undo(await circuitModel);
-    ref.read(circuitRepositoryProvider).saveCircuit(previousCircuit);
+    await ref.read(circuitRepositoryProvider).saveCircuit(previousCircuit);
   }
 
   Future<void> redo() async {
     assert(canRedo);
     final newCircuit = _manager.redo(await circuitModel);
-    ref.read(circuitRepositoryProvider).saveCircuit(newCircuit);
+    await ref.read(circuitRepositoryProvider).saveCircuit(newCircuit);
   }
 
   Future<void> updateCircuit(UpdateAction action) async {
@@ -139,20 +142,10 @@ class EditorViewModel extends _$EditorViewModel {
     ref.invalidate(circuitRepositoryProvider);
   }
 
-  Future<EndpointModel> _createEndpoint(Offset position) async {
-    final endpoint = EndpointModel(
-      pos: position,
-      id: ref.read(uuidProvider).v7obj(),
-    );
-    await ref
-        .read(circuitRepositoryProvider)
-        .patchCircuit(
-          PatchCircuitModel(
-            id: id,
-            endpoints: Add(value: [(endpoint.id, endpoint)]),
-          ),
-        )
-        .valueOrThrow();
+  /// Adds a new endpoint at [position] to [circuit] and returns it
+  static EndpointModel _addEndpoint(CircuitModel circuit, Offset position) {
+    final endpoint = EndpointModel(pos: position, id: circuit.nextEndpointId());
+    circuit.endpoints[endpoint.id] = endpoint;
     return endpoint;
   }
 

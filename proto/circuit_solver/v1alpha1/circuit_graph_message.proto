@@ -1,49 +1,88 @@
 edition = "2023";
 package circuit_solver.v1alpha1;
 
+option go_package = "github.com/rafe-murray/circuitsolver/proto";
+
+// A CircuitGraphMessage describes a full circuit
 message CircuitGraphMessage {
+  // The edges for this circuit
   map<string, Edge> edges = 1;
+  // The vertices for this circuit
   map<string, Vertex> vertices = 2;
 
+  // An Edge represents a component in the circuit that connects two wires
   message Edge {
+    // Id of this edge. This should be a valid UUID
     string id = 1;
+    // Id of the vertex this comes from. This should be present in vertices
     string from_id = 2;
+    // Id of the vertex this goes to. This should be present in vertices
     string to_id = 3;
+    // Current through this edge, if known
     double current = 4; // Optional
+    // The type of component this edge represents
     oneof specific_branch {
+      // A current source
       CurrentSource current_source = 5;
+      // An ideal diode
       IdealDiode ideal_diode = 6;
+      // A real diode
       RealDiode real_diode = 7;
+      // A resistor
       Resistor resistor = 8;
+      // A voltage source
       VoltageSource voltage_source = 9;
+      // A zener diode
       ZenerDiode zener_diode = 10;
     }
 
+    // A CurrentSource represents the current source-specific information for an Edge
     message CurrentSource {
+      // Voltage gain across the current source
       double voltage = 1; // Optional
     }
+
+    // An IdealDiode represents the ideal diode-specific information for an Edge
     message IdealDiode {
+      // Voltage gain across the diode
       double voltage = 1; // Optional
     }
+
+    // A RealDiode represents the real diode-specific information for an Edge
     message RealDiode {
+      // Reverse saturation current for the diode, normally about 10^(-12) A
       double i0 = 1; // Optional
+      // Thermal voltage for the diode, normally about 25 mV at room temperature
       double vt = 2; // Optional
+      // Ideality factor for the diode, normally between 1 and 2
       double n = 3; // Optional
     }
+
+    // A Resistor represents the resistor-specific information for an Edge
     message Resistor {
+      // Resistance for the resistor
       double resistance = 1; // Optional
     }
+
+    // A VoltageSource represents the voltage source-specific information for an Edge
     message VoltageSource {
+      // Voltage gain across the voltage source
       double voltage = 1; // Optional
     }
+
+    // A ZenerDiode represents the zener diode-specific information for an Edge
     message ZenerDiode {
       double vzt = 1; // Optional
       double rzt = 2; // Optional
       double izt = 3; // Optional
     }
   }
+
+  // A Vertex represents a wire in the circuit. All connected wires that do not have a component between them are part of the same Vertex
   message Vertex {
+    // Id of the vertex. This should be a valid UUID
     string id = 1;
+    // Voltage at this vertex, if known
     double voltage = 2; // Optional
   }
 }

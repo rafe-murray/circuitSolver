@@ -1,7 +1,6 @@
 #pragma once
 
 #include <ceres/solver.h>
-#include <stduuid/uuid.h>
 
 #include <expected>
 #include <functional>
@@ -15,6 +14,7 @@
 #include "circuit_solver/errors.h"
 #include "circuit_solver/expression.h"
 #include "circuit_solver/proto.h"
+#include "circuit_solver/util.h"
 #include "circuit_solver/vertex.h"
 
 // TODO: add error handling for:
@@ -151,7 +151,7 @@ class CircuitGraph {
   /**
    * An adjacency list representation of the graph using vertex id -> edge id
    */
-  std::unordered_map<uuids::uuid, std::vector<uuids::uuid>> adjacencyList;
+  std::unordered_map<Id, std::vector<Id>> adjacencyList;
 
   /**
    * Map of vertex id to vertex

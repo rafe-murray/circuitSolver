@@ -9,10 +9,10 @@ void main() {
   const uuid = Uuid();
 
   // A horizontal resistor from (100,100) to (160,100).
-  final from = EndpointModel(pos: const Offset(100, 100), id: uuid.v7obj());
-  final to = EndpointModel(pos: const Offset(160, 100), id: uuid.v7obj());
+  const from = EndpointModel(pos: Offset(100, 100), id: EndpointId(0));
+  const to = EndpointModel(pos: Offset(160, 100), id: EndpointId(1));
   final component = ComponentModel(
-    id: uuid.v7obj(),
+    id: const ComponentId(0),
     fromId: from.id,
     toId: to.id,
     branch: const Resistor(),
@@ -53,7 +53,7 @@ void main() {
   testWidgets('a tap on a component body reports the component id', (
     tester,
   ) async {
-    UuidValue? hit;
+    ComponentId? hit;
     await tester.pumpWidget(
       host(
         CircuitHitTestView(
@@ -71,8 +71,8 @@ void main() {
   });
 
   testWidgets('a tap on an endpoint reports the endpoint id', (tester) async {
-    UuidValue? hitEndpoint;
-    UuidValue? hitComponent;
+    EndpointId? hitEndpoint;
+    ComponentId? hitComponent;
     await tester.pumpWidget(
       host(
         CircuitHitTestView(
@@ -92,7 +92,7 @@ void main() {
   });
 
   testWidgets('scales hit-target placement by scalingFactor', (tester) async {
-    UuidValue? hit;
+    ComponentId? hit;
     await tester.pumpWidget(
       host(
         CircuitHitTestView(

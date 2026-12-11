@@ -1,4 +1,3 @@
-import 'dart:developer';
 import 'dart:ffi';
 import 'dart:typed_data';
 
@@ -9,9 +8,8 @@ import 'circuit_solver_bindings_generated.dart';
 
 /// Exception thrown when the native circuitSolverLib returns an error.
 ///
-/// The [code] corresponds to one of the `CIRCUITSOLVER_ERROR_*` constants
-/// defined in the native API. Use [message] for a human-readable description
-/// suitable for logging or display.
+/// The [code] is the [circuitsolver_error_t] returned by the native API. Use
+/// [message] for a human-readable description suitable for logging or display.
 final class CircuitSolverException implements Exception {
   /// Creates a [CircuitSolverException] with the given native error [code] and
   /// [message].
@@ -20,17 +18,23 @@ final class CircuitSolverException implements Exception {
   /// The native error code returned by the library.
   ///
   /// One of:
-  /// - [CIRCUITSOLVER_ERROR_INVALID_INPUT] - the input was malformed
-  /// - [CIRCUITSOLVER_ERROR_NO_SOLUTION] - the solver could not find a solution.
-  /// - [CIRCUITSOLVER_ERROR_FAILED_SERIALIZATION]  - the result could not
-  ///   be serialized
-  final int code;
+  /// - [circuitsolver_error_t.CIRCUITSOLVER_ERROR_INVALID_INPUT] - the input
+  ///   was malformed
+  /// - [circuitsolver_error_t.CIRCUITSOLVER_ERROR_NO_SOLUTION] - the solver
+  ///   could not find a solution
+  /// - [circuitsolver_error_t.CIRCUITSOLVER_ERROR_FAILED_SERIALIZATION] - the
+  ///   result could not be serialized
+  /// - [circuitsolver_error_t.CIRCUITSOLVER_ERROR_TOO_MANY_DISCONTINUITIES] -
+  ///   the circuit has too many nonlinear components to solve
+  /// - [circuitsolver_error_t.CIRCUITSOLVER_ERROR_UNDERDETERMINED_SYSTEM] -
+  ///   the circuit does not have a unique solution, e.g. it has floating nodes
+  final circuitsolver_error_t code;
 
   /// Human-readable description of the error from the native library.
   final String message;
 
   @override
-  String toString() => 'CircuitSolverException($code): $message';
+  String toString() => 'CircuitSolverException(${code.name}): $message';
 }
 
 /// Synchronously solves [inputBytes] (binary protobuf encoding of a
@@ -38,8 +42,7 @@ final class CircuitSolverException implements Exception {
 ///
 /// Returns the solved circuit as a binary protobuf [Uint8List].
 ///
-/// Throws [CircuitSolverException] if the native library returns a non-zero
-/// error code.
+/// Throws [CircuitSolverException] if the native library returns an error.
 ///
 /// This call blocks the current thread for the duration of the solve, which
 /// may be significant for large or complex circuits. It must only be called
@@ -64,7 +67,7 @@ Uint8List solveCircuitSync(Uint8List inputBytes) {
         outputLengthPtr,
       );
 
-      if (errorCode != 0) {
+      if (errorCode != circuitsolver_error_t.CIRCUITSOLVER_ERROR_NO_ERROR) {
         final messagePtr = getErrorMessage(errorCode);
         final message = messagePtr.cast<Utf8>().toDartString();
         throw CircuitSolverException(errorCode, message);

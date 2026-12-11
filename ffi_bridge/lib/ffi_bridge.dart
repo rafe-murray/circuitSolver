@@ -6,6 +6,7 @@ import 'package:circuit_solver_proto/circuit_solver_proto.dart';
 
 import 'src/circuit_solver_ffi.dart';
 
+export 'src/circuit_solver_bindings_generated.dart' show circuitsolver_error_t;
 export 'src/circuit_solver_ffi.dart' show CircuitSolverException;
 
 /// Solves the given circuit graph using the native circuitSolverLib.
@@ -18,13 +19,8 @@ export 'src/circuit_solver_ffi.dart' show CircuitSolverException;
 /// the Flutter UI isolate) is never blocked, even for circuits that take a
 /// significant amount of time to solve.
 ///
-/// Throws [CircuitSolverException] if:
-/// - the input protobuf is malformed or the circuit topology is unsolvable
-///   ([CircuitSolverException.code] == [CIRCUITSOLVER_ERROR_INVALID_INPUT]),
-/// - the nonlinear solver could not converge on a solution
-///   ([CircuitSolverException.code] == [CIRCUITSOLVER_ERROR_NO_SOLUTION]), or
-/// - the result could not be serialized
-///   ([CircuitSolverException.code] == [CIRCUITSOLVER_ERROR_FAILED_SERIALIZATION]).
+/// Throws [CircuitSolverException] if the native solver returns an error. See
+/// [CircuitSolverException.code] for the possible errors.
 Future<CircuitGraphMessage> solveCircuit(CircuitGraphMessage input) async {
   // return await Isolate.run(() {
   //   final resultBytes = solveCircuitSync(input.writeToBuffer());

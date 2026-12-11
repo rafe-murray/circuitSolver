@@ -34,19 +34,19 @@ void main() {
     /// Builds a minimal but structurally complete circuit: two endpoints joined
     /// by a wire and a third endpoint wired to the first through a resistor.
     CircuitModel buildCircuit({required String name, BranchModel? branch}) {
-      final ep1 = EndpointModel(pos: const Offset(0, 1), id: uuid.v7obj());
-      final ep2 = EndpointModel(pos: const Offset(1, 0), id: uuid.v7obj());
-      final ep3 = EndpointModel(pos: const Offset(0, -1), id: uuid.v7obj());
+      const ep1 = EndpointModel(pos: Offset(0, 1), id: EndpointId(0));
+      const ep2 = EndpointModel(pos: Offset(1, 0), id: EndpointId(1));
+      const ep3 = EndpointModel(pos: Offset(0, -1), id: EndpointId(2));
       return CircuitModel(
         id: uuid.v7obj(),
         name: name,
         endpoints: {ep1.id: ep1, ep2.id: ep2, ep3.id: ep3},
         wires: [
-          WireModel(id: uuid.v7obj(), endpoint1Id: ep1.id, endpoint2Id: ep2.id),
+          WireModel(id: WireId(0), endpoint1Id: ep1.id, endpoint2Id: ep2.id),
         ],
         components: [
           ComponentModel(
-            id: uuid.v7obj(),
+            id: const ComponentId(0),
             fromId: ep1.id,
             toId: ep3.id,
             branch: branch ?? Resistor(resistance: const Resistance(ohms: 5)),

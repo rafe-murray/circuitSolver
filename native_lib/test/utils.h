@@ -1,7 +1,6 @@
 #ifndef TEST_UTILS_H
 #define TEST_UTILS_H
 #include <gtest/gtest.h>
-#include <stduuid/uuid.h>
 
 #include "circuit_solver/proto.h"
 
@@ -24,7 +23,5 @@ auto IsWithinRelativeTolerance(double expected, double actual,
     -> testing::AssertionResult;
 
 auto GetMessageFromJsonFile(const char* filename) -> proto::CircuitGraph;
-
-auto getUuidGenerator() -> uuids::uuid_random_generator;
 
 #endif  // TEST_UTILS_H

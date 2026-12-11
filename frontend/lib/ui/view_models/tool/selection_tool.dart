@@ -15,8 +15,7 @@ class LassoTool extends Tool {
     icon: Icon(Icons.gesture, size: 20),
   );
 
-  LassoTool._({required super.uuid, required super.circuit})
-    : super._(meta: metadata);
+  LassoTool._({required super.circuit}) : super._(meta: metadata);
 
   /// The components and endpoints whose hitbox intersects [region].
   ///
@@ -27,7 +26,7 @@ class LassoTool extends Tool {
     if (!region.isValid) return Selection.empty;
     final radius = CircuitTheme.editor().componentRadius;
 
-    final componentIds = <UuidValue>{};
+    final componentIds = <ComponentId>{};
     for (final component in circuit.components) {
       final from = circuit.endpoints[component.fromId]?.pos;
       final to = circuit.endpoints[component.toId]?.pos;
@@ -39,7 +38,7 @@ class LassoTool extends Tool {
       if (hit) componentIds.add(component.id);
     }
 
-    final endpointIds = <UuidValue>{};
+    final endpointIds = <EndpointId>{};
     for (final entry in circuit.endpoints.entries) {
       if (region.intersectsCircle(entry.value.pos, endpointHitRadius)) {
         endpointIds.add(entry.key);
@@ -60,11 +59,7 @@ class LassoTool extends Tool {
 final selectionToolGroup = ToolGroup([LassoTool.metadata]);
 
 /// Constructors for each selection sub-tool, keyed by [ToolMeta.id].
-final Map<
-  String,
-  Tool Function({required Uuid uuid, required CircuitModel circuit})
->
+final Map<String, Tool Function({required CircuitModel circuit})>
 selectionToolConstructors = {
-  LassoTool.lassoId: ({required uuid, required circuit}) =>
-      LassoTool._(uuid: uuid, circuit: circuit),
+  LassoTool.lassoId: ({required circuit}) => LassoTool._(circuit: circuit),
 };

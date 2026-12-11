@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "circuit_graph_message",
+    "title": "circuit_solver_service",
     "version": "1.0.0"
   },
   "paths": {
@@ -55,15 +55,18 @@
     "schemas": {
       "circuit_solver.v1alpha1.CircuitGraphMessage": {
         "type": "object",
+        "description": "A CircuitGraphMessage describes a full circuit",
         "properties": {
           "edges": {
             "type": "object",
+            "description": "The edges for this circuit",
             "additionalProperties": {
               "$ref": "#/components/schemas/circuit_solver.v1alpha1.CircuitGraphMessage.Edge"
             }
           },
           "vertices": {
             "type": "object",
+            "description": "The vertices for this circuit",
             "additionalProperties": {
               "$ref": "#/components/schemas/circuit_solver.v1alpha1.CircuitGraphMessage.Vertex"
             }
@@ -72,37 +75,48 @@
       },
       "circuit_solver.v1alpha1.CircuitGraphMessage.Edge": {
         "type": "object",
+        "description": "An Edge represents a component in the circuit that connects two wires",
         "properties": {
           "current": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Current through this edge, if known"
           },
           "currentSource": {
-            "$ref": "#/components/schemas/circuit_solver.v1alpha1.CircuitGraphMessage.Edge.CurrentSource"
+            "$ref": "#/components/schemas/circuit_solver.v1alpha1.CircuitGraphMessage.Edge.CurrentSource",
+            "description": "A current source"
           },
           "fromId": {
-            "type": "string"
+            "type": "string",
+            "description": "Id of the vertex this comes from. This should be present in vertices"
           },
           "id": {
-            "type": "string"
+            "type": "string",
+            "description": "Id of this edge. This should be a valid UUID"
           },
           "idealDiode": {
-            "$ref": "#/components/schemas/circuit_solver.v1alpha1.CircuitGraphMessage.Edge.IdealDiode"
+            "$ref": "#/components/schemas/circuit_solver.v1alpha1.CircuitGraphMessage.Edge.IdealDiode",
+            "description": "An ideal diode"
           },
           "realDiode": {
-            "$ref": "#/components/schemas/circuit_solver.v1alpha1.CircuitGraphMessage.Edge.RealDiode"
+            "$ref": "#/components/schemas/circuit_solver.v1alpha1.CircuitGraphMessage.Edge.RealDiode",
+            "description": "A real diode"
           },
           "resistor": {
-            "$ref": "#/components/schemas/circuit_solver.v1alpha1.CircuitGraphMessage.Edge.Resistor"
+            "$ref": "#/components/schemas/circuit_solver.v1alpha1.CircuitGraphMessage.Edge.Resistor",
+            "description": "A resistor"
           },
           "toId": {
-            "type": "string"
+            "type": "string",
+            "description": "Id of the vertex this goes to. This should be present in vertices"
           },
           "voltageSource": {
-            "$ref": "#/components/schemas/circuit_solver.v1alpha1.CircuitGraphMessage.Edge.VoltageSource"
+            "$ref": "#/components/schemas/circuit_solver.v1alpha1.CircuitGraphMessage.Edge.VoltageSource",
+            "description": "A voltage source"
           },
           "zenerDiode": {
-            "$ref": "#/components/schemas/circuit_solver.v1alpha1.CircuitGraphMessage.Edge.ZenerDiode"
+            "$ref": "#/components/schemas/circuit_solver.v1alpha1.CircuitGraphMessage.Edge.ZenerDiode",
+            "description": "A zener diode"
           }
         },
         "oneOf": [
@@ -213,59 +227,72 @@
       },
       "circuit_solver.v1alpha1.CircuitGraphMessage.Edge.CurrentSource": {
         "type": "object",
+        "description": "A CurrentSource represents the current source-specific information for an Edge",
         "properties": {
           "voltage": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Voltage gain across the current source"
           }
         }
       },
       "circuit_solver.v1alpha1.CircuitGraphMessage.Edge.IdealDiode": {
         "type": "object",
+        "description": "An IdealDiode represents the ideal diode-specific information for an Edge",
         "properties": {
           "voltage": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Voltage gain across the diode"
           }
         }
       },
       "circuit_solver.v1alpha1.CircuitGraphMessage.Edge.RealDiode": {
         "type": "object",
+        "description": "A RealDiode represents the real diode-specific information for an Edge",
         "properties": {
           "i0": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Reverse saturation current for the diode, normally about 10^(-12) A"
           },
           "n": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Ideality factor for the diode, normally between 1 and 2"
           },
           "vt": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Thermal voltage for the diode, normally about 25 mV at room temperature"
           }
         }
       },
       "circuit_solver.v1alpha1.CircuitGraphMessage.Edge.Resistor": {
         "type": "object",
+        "description": "A Resistor represents the resistor-specific information for an Edge",
         "properties": {
           "resistance": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Resistance for the resistor"
           }
         }
       },
       "circuit_solver.v1alpha1.CircuitGraphMessage.Edge.VoltageSource": {
         "type": "object",
+        "description": "A VoltageSource represents the voltage source-specific information for an Edge",
         "properties": {
           "voltage": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Voltage gain across the voltage source"
           }
         }
       },
       "circuit_solver.v1alpha1.CircuitGraphMessage.Edge.ZenerDiode": {
         "type": "object",
+        "description": "A ZenerDiode represents the zener diode-specific information for an Edge",
         "properties": {
           "izt": {
             "type": "number",
@@ -283,13 +310,16 @@
       },
       "circuit_solver.v1alpha1.CircuitGraphMessage.Vertex": {
         "type": "object",
+        "description": "A Vertex represents a wire in the circuit. All connected wires that do not have a component between them are part of the same Vertex",
         "properties": {
           "id": {
-            "type": "string"
+            "type": "string",
+            "description": "Id of the vertex. This should be a valid UUID"
           },
           "voltage": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "Voltage at this vertex, if known"
           }
         }
       },

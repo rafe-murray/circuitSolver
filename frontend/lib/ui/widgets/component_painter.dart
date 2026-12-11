@@ -1,12 +1,11 @@
 import 'package:flutter/rendering.dart';
 import 'package:frontend/data/model/circuit_models.dart';
-import 'package:uuid/uuid.dart';
 
 import '../core/themes/circuit_theme.dart';
 
 class ComponentPainter extends BranchPainter {
   final ComponentModel componentModel;
-  final Map<UuidValue, EndpointModel> endpoints;
+  final Map<EndpointId, EndpointModel> endpoints;
 
   ComponentPainter({
     required this.componentModel,

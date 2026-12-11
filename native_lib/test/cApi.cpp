@@ -1,18 +1,18 @@
 #include <gmock/gmock.h>
 #include <google/protobuf/json/json.h>
 #include <gtest/gtest.h>
-#include <stduuid/uuid.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <map>
 #include <string>
 #include <utility>
 
 #include "circuit_solver/api.h"
 #include "circuit_solver/c_errors.h"
 #include "circuit_solver/proto.h"
-#include "circuit_solver/v1alpha1/circuit_graph_message.pb.h"
-#include "circuit_solver/vertex.h"
+#include "circuitsolver/v2alpha1/circuit_graph_message.pb.h"
 #include "test/utils.h"
 
 // This is a C API so we expect non-owning memory references and uninitialized
@@ -30,61 +30,61 @@ class CApiTest : public ::testing::Test {
   proto::Edge vs{};
   proto::Edge r1{};
   proto::Edge r2{};
-
-  uuids::uuid vertexId0;
-  uuids::uuid vertexId1;
-  uuids::uuid vertexId2;
-  uuids::uuid edgeId0;
-  uuids::uuid edgeId1;
-  uuids::uuid edgeId2;
   // NOLINTEND(cppcoreguidelines-non-private-member-variables-in-classes)
 
   void SetUp() override {
-    auto gen = getUuidGenerator();
-    vertexId0 = gen();
-    vertexId1 = gen();
-    vertexId2 = gen();
-    edgeId0 = gen();
-    edgeId1 = gen();
-    edgeId2 = gen();
-    ref.set_id(uuids::to_string(vertexId0));
+    ref.set_id(0);
     ref.set_voltage(0);
 
-    v1.set_id(uuids::to_string(vertexId1));
+    v1.set_id(1);
 
-    v2.set_id(uuids::to_string(vertexId2));
+    v2.set_id(2);
 
-    vs.set_id(uuids::to_string(edgeId0));
-    vs.set_from_id(ref.id());
+    vs.set_id(0);
     vs.set_to_id(v1.id());
-    auto* voltageSource = new circuit_solver::v1alpha1::CircuitGraphMessage::
-        Edge::VoltageSource{};
+    auto* voltageSource =
+        new circuitsolver::v2alpha1::CircuitGraphMessage::Edge::VoltageSource{};
     voltageSource->set_voltage(5);
     vs.set_allocated_voltage_source(voltageSource);
 
-    r1.set_id(uuids::to_string(edgeId1));
-    r1.set_from_id(v1.id());
+    r1.set_id(1);
     r1.set_to_id(v2.id());
     auto* resistor1 =
-        new circuit_solver::v1alpha1::CircuitGraphMessage::Edge::Resistor{};
+        new circuitsolver::v2alpha1::CircuitGraphMessage::Edge::Resistor{};
     resistor1->set_resistance(2);
     r1.set_allocated_resistor(resistor1);
 
-    r2.set_id(uuids::to_string(edgeId2));
-    r2.set_from_id(v2.id());
+    r2.set_id(2);
     r2.set_to_id(ref.id());
     auto* resistor2 =
-        new circuit_solver::v1alpha1::CircuitGraphMessage::Edge::Resistor{};
+        new circuitsolver::v2alpha1::CircuitGraphMessage::Edge::Resistor{};
     resistor2->set_resistance(3);
     r2.set_allocated_resistor(resistor2);
 
-    cg.mutable_vertices()->emplace(std::pair{ref.id(), ref});
-    cg.mutable_vertices()->emplace(std::pair{v1.id(), v1});
-    cg.mutable_vertices()->emplace(std::pair{v2.id(), v2});
+    *ref.add_outgoing() = vs;
+    *v1.add_outgoing() = r1;
+    *v2.add_outgoing() = r2;
 
-    cg.mutable_edges()->emplace(std::pair{vs.id(), vs});
-    cg.mutable_edges()->emplace(std::pair{r1.id(), r1});
-    cg.mutable_edges()->emplace(std::pair{r2.id(), r2});
+    *cg.add_vertices() = ref;
+    *cg.add_vertices() = v1;
+    *cg.add_vertices() = v2;
+  }
+
+  /// Checks that `outputGraph` has the same vertices and edges as `cg`,
+  /// ignoring order
+  void ExpectSameConnections(const proto::CircuitGraph& outputGraph) const {
+    auto connections = [](const proto::CircuitGraph& graph) {
+      std::map<int32_t, std::map<int32_t, std::pair<int32_t, int>>> result;
+      for (const auto& vertex : graph.vertices()) {
+        auto& outgoing = result[vertex.id()];
+        for (const auto& edge : vertex.outgoing()) {
+          outgoing.emplace(edge.id(), std::pair{edge.to_id(),
+                                                edge.specific_branch_case()});
+        }
+      }
+      return result;
+    };
+    EXPECT_EQ(connections(outputGraph), connections(cg));
   }
 };
 
@@ -98,15 +98,7 @@ TEST_F(CApiTest, EdgesKeepIds) {
   auto outputGraph = proto::CircuitGraph();
   outputGraph.ParseFromArray(outputBuffer, outputLength);
 
-  EXPECT_TRUE(outputGraph.edges().at(vs.id()).id() != "");
-  EXPECT_TRUE(outputGraph.edges().at(vs.id()).id() ==
-              uuids::to_string(edgeId0));
-  EXPECT_TRUE(outputGraph.edges().at(r1.id()).id() != "");
-  EXPECT_TRUE(outputGraph.edges().at(r1.id()).id() ==
-              uuids::to_string(edgeId1));
-  EXPECT_TRUE(outputGraph.edges().at(r2.id()).id() != "");
-  EXPECT_TRUE(outputGraph.edges().at(r2.id()).id() ==
-              uuids::to_string(edgeId2));
+  ExpectSameConnections(outputGraph);
 
   EXPECT_NO_THROW(destroyGraphBuffer(outputBuffer));
 }
@@ -142,16 +134,9 @@ TEST_F(CApiTest, WithJson) {
   auto outputGraph = proto::CircuitGraph();
   status =
       google::protobuf::json::JsonStringToMessage(outputBuffer, &outputGraph);
+  ASSERT_TRUE(status.ok());
 
-  EXPECT_TRUE(outputGraph.edges().at(vs.id()).id() != "");
-  EXPECT_TRUE(outputGraph.edges().at(vs.id()).id() ==
-              uuids::to_string(edgeId0));
-  EXPECT_TRUE(outputGraph.edges().at(r1.id()).id() != "");
-  EXPECT_TRUE(outputGraph.edges().at(r1.id()).id() ==
-              uuids::to_string(edgeId1));
-  EXPECT_TRUE(outputGraph.edges().at(r2.id()).id() != "");
-  EXPECT_TRUE(outputGraph.edges().at(r2.id()).id() ==
-              uuids::to_string(edgeId2));
+  ExpectSameConnections(outputGraph);
 
   EXPECT_NO_THROW(destroyGraphJson(outputBuffer));
 }

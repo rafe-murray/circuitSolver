@@ -1,6 +1,6 @@
 // This is a generated file - do not edit.
 //
-// Generated from circuit_solver/v1/circuit_graph_message.proto.
+// Generated from circuitsolver/v2alpha1/circuit_graph_message.proto.
 
 // @dart = 3.3
 

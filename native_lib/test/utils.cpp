@@ -5,16 +5,11 @@
 #include <google/protobuf/util/field_comparator.h>
 #include <google/protobuf/util/json_util.h>
 #include <google/protobuf/util/message_differencer.h>
-#include <stduuid/uuid.h>
 
-#include <algorithm>
-#include <array>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
-#include <functional>
 #include <iterator>
-#include <random>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -36,6 +31,14 @@ auto IsEqual(const char* actualExpression, const char* expectedExpression,
                                          defaultRelativeTolerance);
   auto differencer = MessageDifferencer{};
   differencer.set_field_comparator(&comparator);
+  // The order of vertices and of each vertex's outgoing edges is not
+  // significant
+  const auto* vertexDescriptor = proto::Vertex::descriptor();
+  differencer.TreatAsMap(
+      proto::CircuitGraph::descriptor()->FindFieldByName("vertices"),
+      vertexDescriptor->FindFieldByName("id"));
+  differencer.TreatAsMap(vertexDescriptor->FindFieldByName("outgoing"),
+                         proto::Edge::descriptor()->FindFieldByName("id"));
   if (differencer.Compare(actual, expected)) {
     return testing::AssertionSuccess();
   }
@@ -73,22 +76,15 @@ auto GetMessageFromJsonFile(const char* filename) -> proto::CircuitGraph {
 
   std::string content((std::istreambuf_iterator<char>(ifs)),
                       std::istreambuf_iterator<char>());
+  // Test data files include a "$schema" key for editor validation
+  google::protobuf::json::ParseOptions options;
+  options.ignore_unknown_fields = true;
   absl::Status status =
-      google::protobuf::json::JsonStringToMessage(content, &cgm);
+      google::protobuf::json::JsonStringToMessage(content, &cgm, options);
   if (!status.ok()) {
     std::ostringstream buf;
     buf << "Could not convert JSON string to protobuf message";
     throw std::runtime_error(buf.str());
   }
   return cgm;
-}
-
-auto getUuidGenerator() -> uuids::uuid_random_generator {
-  std::random_device rd;
-  auto seed_data = std::array<int, std::mt19937::state_size>{};
-  std::ranges::generate(seed_data, std::ref(rd));
-  std::seed_seq seq(std::begin(seed_data), std::end(seed_data));
-  std::mt19937 generator(seq);
-  uuids::uuid_random_generator gen{generator};
-  return gen;
 }

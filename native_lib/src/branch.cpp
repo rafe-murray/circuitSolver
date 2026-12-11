@@ -1,10 +1,7 @@
 #include "circuit_solver/branch.h"
 
-#include <uuid.h>
-
 #include <cmath>
 #include <memory>
-#include <string>
 #include <utility>
 
 #include "circuit_solver/expression.h"
@@ -22,10 +19,7 @@ auto Branch::getTo() const -> Vertex { return connections.to; }
 auto Branch::getConstraint() const -> Expression { return 0; }
 
 void Branch::toProto(proto::Edge* proto) const {
-  std::string fromId = uuids::to_string(connections.from.getId());
-  std::string toId = uuids::to_string(connections.to.getId());
-  proto->set_from_id(fromId);
-  proto->set_to_id(toId);
+  proto->set_to_id(connections.to.getId().value);
   proto->set_current(this->getCurrent().evaluate());
 }
 

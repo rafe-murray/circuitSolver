@@ -1,0 +1,4 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$ref": "../gen/circuitsolver/v2alpha1/circuit_solver_service.openapi.json#/components/schemas/circuitsolver.v2alpha1.CircuitGraphMessage"
+}

@@ -23,41 +23,47 @@ void main() {
       localStorageService: LocalStorageService(db: db),
     );
 
-    // ref (0 V) --[VS 5 V]--> v1 --[R 2 Ω]--> v2 --[R 3 Ω]--> ref
-    // Expected: v1 = 5 V, v2 = 3 V, every branch current = 1 A.
-    final uuid = Uuid();
-    final ref = EndpointModel(
-      pos: const Offset(1, 0),
-      id: uuid.v7obj(),
-      voltage: const Voltage(volts: 0),
+    // ref (0 V) --[VS 5 V]--> v1 --[R 2 Ω]--> v2 ==wire== v3 --[R 3 Ω]--> ref
+    // Expected: v1 = 5 V, v2 = v3 = 3 V, every branch current = 1 A.
+    const ref = EndpointModel(
+      pos: Offset(1, 0),
+      id: EndpointId(0),
+      voltage: Voltage(volts: 0),
     );
-    final v1 = EndpointModel(pos: const Offset(0, 1), id: uuid.v7obj());
-    final v2 = EndpointModel(pos: const Offset(0, -1), id: uuid.v7obj());
+    const v1 = EndpointModel(pos: Offset(0, 1), id: EndpointId(1));
+    const v2 = EndpointModel(pos: Offset(0, -1), id: EndpointId(2));
+    const v3 = EndpointModel(pos: Offset(0, -2), id: EndpointId(3));
 
     final vs = ComponentModel(
-      id: uuid.v7obj(),
+      id: const ComponentId(0),
       fromId: ref.id,
       toId: v1.id,
       branch: const VoltageSource(voltage: Voltage(volts: 5)),
     );
     final r1 = ComponentModel(
-      id: uuid.v7obj(),
+      id: const ComponentId(1),
       fromId: v1.id,
       toId: v2.id,
       branch: Resistor(resistance: const Resistance(ohms: 2)),
     );
     final r2 = ComponentModel(
-      id: uuid.v7obj(),
-      fromId: v2.id,
+      id: const ComponentId(2),
+      fromId: v3.id,
       toId: ref.id,
       branch: Resistor(resistance: const Resistance(ohms: 3)),
     );
 
     final circuit = CircuitModel(
-      id: uuid.v7obj(),
+      id: const Uuid().v7obj(),
       name: 'series',
-      wires: [],
-      endpoints: {ref.id: ref, v1.id: v1, v2.id: v2},
+      wires: [
+        const WireModel(
+          id: WireId(0),
+          endpoint1Id: EndpointId(2),
+          endpoint2Id: EndpointId(3),
+        ),
+      ],
+      endpoints: {ref.id: ref, v1.id: v1, v2.id: v2, v3.id: v3},
       components: [vs, r1, r2],
     );
 
@@ -79,6 +85,10 @@ void main() {
     );
     expect(
       solved.endpoints[v2.id]!.voltage!.volts,
+      moreOrLessEquals(3, epsilon: rtol),
+    );
+    expect(
+      solved.endpoints[v3.id]!.voltage!.volts,
       moreOrLessEquals(3, epsilon: rtol),
     );
 

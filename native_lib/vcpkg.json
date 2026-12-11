@@ -6,7 +6,6 @@
     "ceres",
     "eigen3",
     "protobuf",
-    "stduuid",
     {
       "name": "vcpkg-cmake",
       "host": true

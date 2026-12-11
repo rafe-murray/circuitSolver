@@ -2,7 +2,6 @@
 #include <google/protobuf/json/json.h>
 #include <google/protobuf/util/json_util.h>
 #include <gtest/gtest.h>
-#include <stduuid/uuid.h>
 
 #include <string>
 #include <utility>
@@ -12,9 +11,11 @@
 #include "circuit_solver/edge.h"
 #include "circuit_solver/errors.h"
 #include "circuit_solver/proto.h"
+#include "circuit_solver/util.h"
 #include "circuit_solver/vertex.h"
 #include "utils.h"
 
+using circuitsolver::Id;
 using circuitsolver::branch::IdealDiode;
 using circuitsolver::branch::RealDiode;
 using circuitsolver::branch::Resistor;
@@ -25,13 +26,12 @@ using circuitsolver::vertex::Vertex;
 
 TEST(CircuitTest, BuildBasicCircuit) {
   CircuitGraph cg;
-  auto gen = getUuidGenerator();
-  uuids::uuid vertexId0 = gen();
-  uuids::uuid vertexId1 = gen();
-  uuids::uuid vertexId2 = gen();
-  uuids::uuid edgeId0 = gen();
-  uuids::uuid edgeId1 = gen();
-  uuids::uuid edgeId2 = gen();
+  Id vertexId0{0};
+  Id vertexId1{1};
+  Id vertexId2{2};
+  Id edgeId0{0};
+  Id edgeId1{1};
+  Id edgeId2{2};
   Vertex ref(vertexId0, 0);
   Vertex v1(vertexId1);
   Vertex v2(vertexId2);
@@ -55,16 +55,15 @@ TEST(CircuitTest, BuildBasicCircuit) {
 
 TEST(CircuitTest, RealDiode) {
   CircuitGraph cg;
-  auto gen = getUuidGenerator();
-  uuids::uuid vertexId0 = gen();
-  uuids::uuid vertexId1 = gen();
-  uuids::uuid vertexId2 = gen();
-  uuids::uuid vertexId3 = gen();
-  uuids::uuid edgeId0 = gen();
-  uuids::uuid edgeId1 = gen();
-  uuids::uuid edgeId2 = gen();
-  uuids::uuid edgeId3 = gen();
-  uuids::uuid edgeId4 = gen();
+  Id vertexId0{0};
+  Id vertexId1{1};
+  Id vertexId2{2};
+  Id vertexId3{3};
+  Id edgeId0{0};
+  Id edgeId1{1};
+  Id edgeId2{2};
+  Id edgeId3{3};
+  Id edgeId4{4};
   Vertex ref(vertexId0, 0);
   Vertex v1(vertexId1);
   Vertex v2(vertexId2);
@@ -93,16 +92,15 @@ TEST(CircuitTest, RealDiode) {
 }
 TEST(CircuitTest, IdealDiode) {
   CircuitGraph cg;
-  auto gen = getUuidGenerator();
-  uuids::uuid vertexId0 = gen();
-  uuids::uuid vertexId1 = gen();
-  uuids::uuid vertexId2 = gen();
-  uuids::uuid vertexId3 = gen();
-  uuids::uuid edgeId0 = gen();
-  uuids::uuid edgeId1 = gen();
-  uuids::uuid edgeId2 = gen();
-  uuids::uuid edgeId3 = gen();
-  uuids::uuid edgeId4 = gen();
+  Id vertexId0{0};
+  Id vertexId1{1};
+  Id vertexId2{2};
+  Id vertexId3{3};
+  Id edgeId0{0};
+  Id edgeId1{1};
+  Id edgeId2{2};
+  Id edgeId3{3};
+  Id edgeId4{4};
   Vertex ref(vertexId0, 0);
   Vertex v1(vertexId1);
   Vertex v2(vertexId2);
@@ -136,11 +134,10 @@ TEST(CircuitTest, IdealDiode) {
 
 TEST(CircuitTest, ContradictoryCircuitHasNoSolution) {
   CircuitGraph cg;
-  auto gen = getUuidGenerator();
-  Vertex ref(gen(), 0);
-  Vertex v1(gen());
-  Edge vs1(gen(), VoltageSource({.from = ref, .to = v1}, 5));
-  Edge vs2(gen(), VoltageSource({.from = ref, .to = v1}, 10));
+  Vertex ref(Id{0}, 0);
+  Vertex v1(Id{1});
+  Edge vs1(Id{0}, VoltageSource({.from = ref, .to = v1}, 5));
+  Edge vs2(Id{1}, VoltageSource({.from = ref, .to = v1}, 10));
   EXPECT_TRUE(cg.addVertex(ref));
   EXPECT_TRUE(cg.addVertex(v1));
   EXPECT_TRUE(cg.addEdge(vs1));
@@ -154,15 +151,14 @@ TEST(CircuitTest, ContradictoryCircuitHasNoSolution) {
 
 TEST(CircuitTest, FloatingNodesAreUnderdetermined) {
   CircuitGraph cg;
-  auto gen = getUuidGenerator();
-  Vertex ref(gen(), 0);
-  Vertex v1(gen());
+  Vertex ref(Id{0}, 0);
+  Vertex v1(Id{1});
   // v2 and v3 are only connected to each other, so their voltages are arbitrary
-  Vertex v2(gen());
-  Vertex v3(gen());
-  Edge vs(gen(), VoltageSource({.from = ref, .to = v1}, 5));
-  Edge r1(gen(), Resistor({.from = v1, .to = ref}, 1000));
-  Edge r2(gen(), Resistor({.from = v2, .to = v3}, 1000));
+  Vertex v2(Id{2});
+  Vertex v3(Id{3});
+  Edge vs(Id{0}, VoltageSource({.from = ref, .to = v1}, 5));
+  Edge r1(Id{1}, Resistor({.from = v1, .to = ref}, 1000));
+  Edge r2(Id{2}, Resistor({.from = v2, .to = v3}, 1000));
   EXPECT_TRUE(cg.addVertex(ref));
   EXPECT_TRUE(cg.addVertex(v1));
   EXPECT_TRUE(cg.addVertex(v2));
@@ -177,7 +173,6 @@ TEST(CircuitTest, FloatingNodesAreUnderdetermined) {
             circuitsolver::errors::ErrorType::UnderdeterminedSystem);
 }
 
-// TODO: update these files
 TEST(CircuitTest, BasicCircuitFromProtobuf) {
   auto cgmUnsolved = GetMessageFromJsonFile("001-unsolved.json");
   auto cgOptionalUnsolved = CircuitGraph::fromProto(cgmUnsolved);
@@ -190,16 +185,14 @@ TEST(CircuitTest, BasicCircuitFromProtobuf) {
   EXPECT_PRED_FORMAT2(IsEqual, cgUnsolved->toProto(), cgmSolved);
 }
 
-// TODO: mock the UUID generation for better consistency
 TEST(CircuitTest, BasicCircuitToProtobuf) {
   CircuitGraph cg;
-  auto gen = getUuidGenerator();
-  uuids::uuid vertexId0 = gen();
-  uuids::uuid vertexId1 = gen();
-  uuids::uuid vertexId2 = gen();
-  uuids::uuid edgeId0 = gen();
-  uuids::uuid edgeId1 = gen();
-  uuids::uuid edgeId2 = gen();
+  Id vertexId0{0};
+  Id vertexId1{1};
+  Id vertexId2{2};
+  Id edgeId0{0};
+  Id edgeId1{1};
+  Id edgeId2{2};
   Vertex ref(vertexId0, 0);
   Vertex v1(vertexId1);
   Vertex v2(vertexId2);
@@ -219,6 +212,32 @@ TEST(CircuitTest, BasicCircuitToProtobuf) {
   absl::Status status =
       google::protobuf::json::MessageToJsonString(buffer, &output);
   ASSERT_TRUE(status.ok());
+}
+
+TEST(CircuitTest, SelfLoopIsSerializedOnce) {
+  CircuitGraph cg;
+  Vertex ref(Id{0}, 0);
+  Vertex v1(Id{1});
+  Edge vs(Id{0}, VoltageSource({.from = ref, .to = v1}, 5));
+  Edge r1(Id{1}, Resistor({.from = v1, .to = ref}, 5));
+  Edge loop(Id{2}, Resistor({.from = v1, .to = v1}, 1));
+  EXPECT_TRUE(cg.addVertex(ref));
+  EXPECT_TRUE(cg.addVertex(v1));
+  EXPECT_TRUE(cg.addEdge(vs));
+  EXPECT_TRUE(cg.addEdge(r1));
+  EXPECT_TRUE(cg.addEdge(loop));
+  ASSERT_TRUE(cg.solveCircuit().has_value());
+
+  auto message = cg.toProto();
+  int loopCount = 0;
+  for (const auto& vertex : message.vertices()) {
+    for (const auto& edge : vertex.outgoing()) {
+      if (edge.id() == loop.getId().value) {
+        loopCount++;
+      }
+    }
+  }
+  EXPECT_EQ(loopCount, 1);
 }
 
 // TEST(CircuitTest, LargeCircuit) {}

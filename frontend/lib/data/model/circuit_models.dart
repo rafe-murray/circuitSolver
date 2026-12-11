@@ -1,7 +1,12 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
 import 'package:dart_mappable/dart_mappable.dart';
+import 'package:frontend/data/model/ids.dart';
 import 'package:frontend/utils/json.dart';
 import 'package:uuid/uuid_value.dart';
-import 'dart:ui';
+
+export 'package:frontend/data/model/ids.dart';
 
 part 'circuit_models.mapper.dart';
 
@@ -16,7 +21,8 @@ class CircuitModel with CircuitModelMappable {
   final String? name;
   final List<ComponentModel> components;
   final List<WireModel> wires;
-  final Map<UuidValue, EndpointModel> endpoints;
+  @MappableField(hook: IntKeyedMapHook())
+  final Map<EndpointId, EndpointModel> endpoints;
   const CircuitModel({
     required this.id,
     required this.name,
@@ -24,6 +30,19 @@ class CircuitModel with CircuitModelMappable {
     required this.wires,
     required this.endpoints,
   });
+
+  /// An [EndpointId] not used by any endpoint in this circuit
+  EndpointId nextEndpointId() =>
+      EndpointId(_nextId(endpoints.keys.map((id) => id.value)));
+
+  /// A [ComponentId] not used by any component in this circuit
+  ComponentId nextComponentId() =>
+      ComponentId(_nextId(components.map((component) => component.id.value)));
+
+  /// A [WireId] not used by any wire in this circuit
+  WireId nextWireId() => WireId(_nextId(wires.map((wire) => wire.id.value)));
+
+  static int _nextId(Iterable<int> usedIds) => usedIds.fold(-1, math.max) + 1;
 }
 
 @MappableClass(discriminatorKey: 'type')
@@ -63,7 +82,7 @@ class PatchCircuitModel with PatchCircuitModelMappable {
   final String? name;
   final Patch<int, ComponentModel>? components;
   final Patch<int, WireModel>? wires;
-  final Patch<UuidValue, EndpointModel>? endpoints;
+  final Patch<EndpointId, EndpointModel>? endpoints;
   const PatchCircuitModel({
     required this.id,
     this.name,
@@ -75,10 +94,10 @@ class PatchCircuitModel with PatchCircuitModelMappable {
 
 @MappableClass()
 class WireModel with WireModelMappable {
-  final UuidValue id;
+  final WireId id;
   // not named from and to since not meaningful in this context
-  final UuidValue endpoint1Id;
-  final UuidValue endpoint2Id;
+  final EndpointId endpoint1Id;
+  final EndpointId endpoint2Id;
 
   const WireModel({
     required this.id,
@@ -89,9 +108,9 @@ class WireModel with WireModelMappable {
 
 @MappableClass()
 class ComponentModel with ComponentModelMappable {
-  final UuidValue id;
-  final UuidValue fromId;
-  final UuidValue toId;
+  final ComponentId id;
+  final EndpointId fromId;
+  final EndpointId toId;
   final BranchModel branch;
   final Current? current;
 
@@ -107,7 +126,7 @@ class ComponentModel with ComponentModelMappable {
 @MappableClass(includeCustomMappers: [OffsetMapper()])
 class EndpointModel with EndpointModelMappable {
   final Offset pos;
-  final UuidValue id;
+  final EndpointId id;
   final Voltage? voltage;
   const EndpointModel({required this.pos, required this.id, this.voltage});
 }
