@@ -37,7 +37,8 @@ auto IsEqual(const char* actualExpression, const char* expectedExpression,
   differencer.TreatAsMap(
       proto::CircuitGraph::descriptor()->FindFieldByName("vertices"),
       vertexDescriptor->FindFieldByName("id"));
-  differencer.TreatAsSet(vertexDescriptor->FindFieldByName("outgoing"));
+  differencer.TreatAsMap(vertexDescriptor->FindFieldByName("outgoing"),
+                         proto::Edge::descriptor()->FindFieldByName("id"));
   if (differencer.Compare(actual, expected)) {
     return testing::AssertionSuccess();
   }

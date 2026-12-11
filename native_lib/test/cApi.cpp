@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <cstring>
 #include <map>
-#include <set>
 #include <string>
 #include <utility>
 
@@ -41,18 +40,21 @@ class CApiTest : public ::testing::Test {
 
     v2.set_id(2);
 
+    vs.set_id(0);
     vs.set_to_id(v1.id());
     auto* voltageSource =
         new circuitsolver::v2alpha1::CircuitGraphMessage::Edge::VoltageSource{};
     voltageSource->set_voltage(5);
     vs.set_allocated_voltage_source(voltageSource);
 
+    r1.set_id(1);
     r1.set_to_id(v2.id());
     auto* resistor1 =
         new circuitsolver::v2alpha1::CircuitGraphMessage::Edge::Resistor{};
     resistor1->set_resistance(2);
     r1.set_allocated_resistor(resistor1);
 
+    r2.set_id(2);
     r2.set_to_id(ref.id());
     auto* resistor2 =
         new circuitsolver::v2alpha1::CircuitGraphMessage::Edge::Resistor{};
@@ -68,15 +70,16 @@ class CApiTest : public ::testing::Test {
     *cg.add_vertices() = v2;
   }
 
-  /// Checks that `outputGraph` has the same vertices and connections as `cg`,
+  /// Checks that `outputGraph` has the same vertices and edges as `cg`,
   /// ignoring order
   void ExpectSameConnections(const proto::CircuitGraph& outputGraph) const {
     auto connections = [](const proto::CircuitGraph& graph) {
-      std::map<int32_t, std::multiset<std::pair<int32_t, int>>> result;
+      std::map<int32_t, std::map<int32_t, std::pair<int32_t, int>>> result;
       for (const auto& vertex : graph.vertices()) {
         auto& outgoing = result[vertex.id()];
         for (const auto& edge : vertex.outgoing()) {
-          outgoing.emplace(edge.to_id(), edge.specific_branch_case());
+          outgoing.emplace(edge.id(), std::pair{edge.to_id(),
+                                                edge.specific_branch_case()});
         }
       }
       return result;
@@ -85,7 +88,7 @@ class CApiTest : public ::testing::Test {
   }
 };
 
-TEST_F(CApiTest, EdgesKeepConnections) {
+TEST_F(CApiTest, EdgesKeepIds) {
   int inputSize = static_cast<int>(cg.ByteSizeLong());
   char* inputBuffer = new char[inputSize];
   EXPECT_TRUE(cg.SerializeToArray(inputBuffer, inputSize));

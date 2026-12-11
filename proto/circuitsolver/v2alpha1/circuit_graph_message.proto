@@ -10,24 +10,26 @@ message CircuitGraphMessage {
 
   // An Edge represents a component in the circuit that connects two wires
   message Edge {
+    // Id of this edge. This should be unique among all edges in the circuit
+    int32 id = 1;
     // Id of the vertex this goes to. This should be present in vertices
-    int32 to_id = 1;
+    int32 to_id = 2;
     // Current through this edge, if known
-    double current = 2; // Optional
+    double current = 3; // Optional
     // The type of component this edge represents
     oneof specific_branch {
       // A current source
-      CurrentSource current_source = 3;
+      CurrentSource current_source = 4;
       // An ideal diode
-      IdealDiode ideal_diode = 4;
+      IdealDiode ideal_diode = 5;
       // A real diode
-      RealDiode real_diode = 5;
+      RealDiode real_diode = 6;
       // A resistor
-      Resistor resistor = 6;
+      Resistor resistor = 7;
       // A voltage source
-      VoltageSource voltage_source = 7;
+      VoltageSource voltage_source = 8;
       // A zener diode
-      ZenerDiode zener_diode = 8;
+      ZenerDiode zener_diode = 9;
     }
 
     // A CurrentSource represents the current source-specific information for an Edge
@@ -74,7 +76,7 @@ message CircuitGraphMessage {
 
   // A Vertex represents a wire in the circuit. All connected wires that do not have a component between them are part of the same Vertex
   message Vertex {
-    // Id of the vertex. This should be a valid UUID
+    // Id of the vertex. This should be unique among all vertices in the circuit
     int32 id = 1;
     // Voltage at this vertex, if known
     double voltage = 2; // Optional

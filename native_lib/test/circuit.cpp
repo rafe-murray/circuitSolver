@@ -214,4 +214,30 @@ TEST(CircuitTest, BasicCircuitToProtobuf) {
   ASSERT_TRUE(status.ok());
 }
 
+TEST(CircuitTest, SelfLoopIsSerializedOnce) {
+  CircuitGraph cg;
+  Vertex ref(Id{0}, 0);
+  Vertex v1(Id{1});
+  Edge vs(Id{0}, VoltageSource({.from = ref, .to = v1}, 5));
+  Edge r1(Id{1}, Resistor({.from = v1, .to = ref}, 5));
+  Edge loop(Id{2}, Resistor({.from = v1, .to = v1}, 1));
+  EXPECT_TRUE(cg.addVertex(ref));
+  EXPECT_TRUE(cg.addVertex(v1));
+  EXPECT_TRUE(cg.addEdge(vs));
+  EXPECT_TRUE(cg.addEdge(r1));
+  EXPECT_TRUE(cg.addEdge(loop));
+  ASSERT_TRUE(cg.solveCircuit().has_value());
+
+  auto message = cg.toProto();
+  int loopCount = 0;
+  for (const auto& vertex : message.vertices()) {
+    for (const auto& edge : vertex.outgoing()) {
+      if (edge.id() == loop.getId().value) {
+        loopCount++;
+      }
+    }
+  }
+  EXPECT_EQ(loopCount, 1);
+}
+
 // TEST(CircuitTest, LargeCircuit) {}

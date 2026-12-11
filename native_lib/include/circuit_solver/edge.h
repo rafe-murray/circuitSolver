@@ -43,13 +43,11 @@ class Edge {
   void toProto(proto::Edge* proto);
   /// Creates an `Edge` from a protobuf message
   ///
-  /// @param id the id to give the new `Edge`. Edges have no id in the protobuf
-  /// representation, so it is up to the caller to assign a unique one
   /// @param from the `Vertex` whose `outgoing` list contains `proto`
   /// @param proto the protobuf representation of the edge
   /// @param vertices the vertices that `proto.to_id()` is looked up in
   /// @return the edge from the message or `std::nullopt`
-  static auto fromProto(Id id, const Vertex& from, const proto::Edge& proto,
+  static auto fromProto(const Vertex& from, const proto::Edge& proto,
                         const VertexMap& vertices) -> std::optional<Edge>;
 
  private:

@@ -6,6 +6,7 @@
       "voltage": 0,
       "outgoing": [
         {
+          "id": 0,
           "voltageSource": {
             "voltage": 5
           },
@@ -19,6 +20,7 @@
       "voltage": 5,
       "outgoing": [
         {
+          "id": 1,
           "resistor": {
             "resistance": 2
           },
@@ -32,6 +34,7 @@
       "voltage": 3,
       "outgoing": [
         {
+          "id": 2,
           "resistor": {
             "resistance": 3
           },

@@ -55,6 +55,19 @@ void main(List<String> args) async {
       );
 
       logger.info('Found libs: $outLibs');
+
+      // The protobuf schema lives outside the CMake source directory, so it
+      // is not tracked automatically
+      final protoDir = Directory.fromUri(
+        input.packageRoot.resolve('../proto/'),
+      );
+      output.dependencies.addAll(
+        protoDir
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((file) => file.path.endsWith('.proto'))
+            .map((file) => file.uri),
+      );
     }
   });
 }

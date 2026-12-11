@@ -5,11 +5,13 @@
       "id": 0,
       "outgoing": [
         {
+          "id": 0,
           "currentSource": {},
           "current": 1,
           "toId": 2
         },
         {
+          "id": 1,
           "currentSource": {},
           "current": 2,
           "toId": 1
@@ -21,12 +23,14 @@
       "voltage": 0,
       "outgoing": [
         {
+          "id": 2,
           "voltageSource": {
             "voltage": 1
           },
           "toId": 0
         },
         {
+          "id": 3,
           "voltageSource": {
             "voltage": 2
           },
@@ -38,11 +42,13 @@
       "id": 2,
       "outgoing": [
         {
+          "id": 4,
           "currentSource": {},
           "current": 2,
           "toId": 3
         },
         {
+          "id": 5,
           "voltageSource": {
             "voltage": 2
           },
@@ -54,6 +60,7 @@
       "id": 3,
       "outgoing": [
         {
+          "id": 6,
           "currentSource": {},
           "current": 2,
           "toId": 1
@@ -64,12 +71,14 @@
       "id": 4,
       "outgoing": [
         {
+          "id": 7,
           "voltageSource": {
             "voltage": 1
           },
           "toId": 3
         },
         {
+          "id": 8,
           "currentSource": {},
           "current": 2,
           "toId": 2

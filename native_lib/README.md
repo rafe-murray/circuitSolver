@@ -82,6 +82,7 @@ int main() {
                                            "voltage": 0,
                                            "outgoing": [
                                              {
+                                               "id": 0,
                                                "toId": 1,
                                                "voltageSource": {
                                                  "voltage": 5
@@ -93,6 +94,7 @@ int main() {
                                            "id": 1,
                                            "outgoing": [
                                              {
+                                               "id": 1,
                                                "toId": 2,
                                                "resistor": {
                                                  "resistance": 2
@@ -104,6 +106,7 @@ int main() {
                                            "id": 2,
                                            "outgoing": [
                                              {
+                                               "id": 2,
                                                "toId": 0,
                                                "resistor": {
                                                  "resistance": 3

@@ -79,6 +79,11 @@
             "$ref": "#/components/schemas/circuitsolver.v2alpha1.CircuitGraphMessage.Edge.CurrentSource",
             "description": "A current source"
           },
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Id of this edge. This should be unique among all edges in the circuit"
+          },
           "idealDiode": {
             "$ref": "#/components/schemas/circuitsolver.v2alpha1.CircuitGraphMessage.Edge.IdealDiode",
             "description": "An ideal diode"
@@ -301,7 +306,7 @@
           "id": {
             "type": "integer",
             "format": "int32",
-            "description": "Id of the vertex. This should be a valid UUID"
+            "description": "Id of the vertex. This should be unique among all vertices in the circuit"
           },
           "outgoing": {
             "type": "array",

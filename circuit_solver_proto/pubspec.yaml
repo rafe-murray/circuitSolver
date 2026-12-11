@@ -8,7 +8,7 @@ environment:
   sdk: ^3.6.0
 
 dependencies:
-  protobuf: ^6.0.0
+  protobuf: ^6.1.0
 
 dev_dependencies:
   protoc_plugin: ^25.0.0

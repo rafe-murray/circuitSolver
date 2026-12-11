@@ -41,7 +41,10 @@ auto Edge::getConstraint() const -> Expression {
   return branch->getConstraint();
 }
 
-void Edge::toProto(proto::Edge* proto) { branch->toProto(proto); }
+void Edge::toProto(proto::Edge* proto) {
+  branch->toProto(proto);
+  proto->set_id(id.value);
+}
 
 inline auto parseCurrentSource(const proto::Edge& proto, const Vertex& from,
                                const Vertex& to)
@@ -91,11 +94,12 @@ inline auto parseRealDiode(const proto::Edge& proto, const Vertex& from,
       RealDiodeParameters{.i0 = i0, .n = n, .vt = vt});
 }
 
-auto Edge::fromProto(Id id, const Vertex& from, const proto::Edge& proto,
+auto Edge::fromProto(const Vertex& from, const proto::Edge& proto,
                      const VertexMap& vertices) -> std::optional<Edge> {
-  if (!proto.has_to_id()) {
+  if (!proto.has_id() || !proto.has_to_id()) {
     return std::nullopt;
   }
+  auto id = Id{proto.id()};
   auto toEntry = vertices.find(Id{proto.to_id()});
   if (toEntry == vertices.end()) {
     return std::nullopt;

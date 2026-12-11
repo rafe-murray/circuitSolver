@@ -15,6 +15,7 @@
 #include <optional>
 #include <ostream>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -202,9 +203,11 @@ auto CircuitGraph::toProto() const -> proto::CircuitGraph {
   for (auto& vertex : getVertices()) {
     auto* protoVertex = proto.add_vertices();
     vertex.toProto(protoVertex);
+    // An edge from a vertex to itself appears twice in its adjacency list
+    std::unordered_set<Id> written;
     for (auto edgeId : adjacencyList.at(vertex.getId())) {
       auto& edge = *edges.at(edgeId);
-      if (edge.getFrom() == vertex) {
+      if (edge.getFrom() == vertex && written.insert(edgeId).second) {
         edge.toProto(protoVertex->add_outgoing());
       }
     }
@@ -223,15 +226,12 @@ auto CircuitGraph::fromProto(const proto::CircuitGraph& proto)
       return std::nullopt;
     }
   }
-  auto nextEdgeId = Id{0};
   for (const auto& protoVertex : proto.vertices()) {
     const Vertex& from = *cg->vertices.at(Id{protoVertex.id()});
     for (const auto& protoEdge : protoVertex.outgoing()) {
-      if (auto edge =
-              Edge::fromProto(nextEdgeId, from, protoEdge, cg->vertices);
+      if (auto edge = Edge::fromProto(from, protoEdge, cg->vertices);
           edge.has_value()) {
         cg->addEdge(std::make_unique<Edge>(std::move(edge.value())));
-        nextEdgeId.value++;
       } else {
         return std::nullopt;
       }

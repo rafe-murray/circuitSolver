@@ -2,7 +2,7 @@
 ///
 /// Provides [CircuitGraphMessage] and its nested types ([Edge], [Vertex],
 /// and all branch component messages) generated from
-/// `proto/circuit_solver/v1/circuit_graph_message.proto`.
+/// `proto/circuitsolver/v2alpha1/circuit_graph_message.proto`.
 ///
 /// To regenerate after modifying the proto schema, run:
 /// ```sh
@@ -10,6 +10,6 @@
 /// ```
 library circuit_solver_proto;
 
-export 'src/circuit_solver/v1/circuit_graph_message.pb.dart';
-export 'src/circuit_solver/v1/circuit_graph_message.pbenum.dart';
-export 'src/circuit_solver/v1/circuit_graph_message.pbjson.dart';
+export 'src/circuitsolver/v2alpha1/circuit_graph_message.pb.dart';
+export 'src/circuitsolver/v2alpha1/circuit_graph_message.pbenum.dart';
+export 'src/circuitsolver/v2alpha1/circuit_graph_message.pbjson.dart';
