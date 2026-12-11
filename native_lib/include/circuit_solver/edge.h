@@ -1,7 +1,5 @@
 #pragma once
 
-#include <stduuid/uuid.h>
-
 #include <memory>
 #include <optional>
 #include <unordered_map>
@@ -9,6 +7,7 @@
 #include "circuit_solver/branch.h"
 #include "circuit_solver/expression.h"
 #include "circuit_solver/proto.h"
+#include "circuit_solver/util.h"
 #include "circuit_solver/vertex.h"
 
 namespace circuitsolver::edge {
@@ -21,10 +20,9 @@ using circuitsolver::vertex::VertexMap;
 class Edge {
  public:
   /// Creates a new `Edge`
-  Edge(uuids::uuid id, std::unique_ptr<Branch> branch);
+  Edge(Id id, std::unique_ptr<Branch> branch);
   template <typename T>
-  Edge(uuids::uuid id, const T& branch)
-      : id(id), branch(std::make_unique<T>(branch)) {};
+  Edge(Id id, const T& branch) : id(id), branch(std::make_unique<T>(branch)) {};
 
   Edge(const Edge& other);
   auto operator=(const Edge& other) -> Edge&;
@@ -32,7 +30,7 @@ class Edge {
   auto operator=(Edge&& other) noexcept -> Edge& = default;
   ~Edge() = default;
 
-  [[nodiscard]] auto getId() const -> uuids::uuid;
+  [[nodiscard]] auto getId() const -> Id;
   [[nodiscard]] auto getFrom() const -> Vertex;
   [[nodiscard]] auto getTo() const -> Vertex;
   /**
@@ -43,15 +41,23 @@ class Edge {
 
   [[nodiscard]] auto getConstraint() const -> Expression;
   void toProto(proto::Edge* proto);
-  static auto fromProto(const proto::Edge& proto, const VertexMap& vertices)
-      -> std::optional<Edge>;
+  /// Creates an `Edge` from a protobuf message
+  ///
+  /// @param id the id to give the new `Edge`. Edges have no id in the protobuf
+  /// representation, so it is up to the caller to assign a unique one
+  /// @param from the `Vertex` whose `outgoing` list contains `proto`
+  /// @param proto the protobuf representation of the edge
+  /// @param vertices the vertices that `proto.to_id()` is looked up in
+  /// @return the edge from the message or `std::nullopt`
+  static auto fromProto(Id id, const Vertex& from, const proto::Edge& proto,
+                        const VertexMap& vertices) -> std::optional<Edge>;
 
  private:
   // Identifier for the branch, should be unique to a graph
-  uuids::uuid id;
+  Id id;
   std::unique_ptr<Branch> branch;
 };
 
-using EdgeMap = std::unordered_map<uuids::uuid, std::unique_ptr<Edge>>;
+using EdgeMap = std::unordered_map<Id, std::unique_ptr<Edge>>;
 
 }  // namespace circuitsolver::edge

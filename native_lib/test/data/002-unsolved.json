@@ -1,0 +1,80 @@
+{
+  "$schema": "../../../schemas/circuit_graph_message.schema.json",
+  "vertices": [
+    {
+      "id": 0,
+      "outgoing": [
+        {
+          "currentSource": {},
+          "current": 1,
+          "toId": 2
+        },
+        {
+          "currentSource": {},
+          "current": 2,
+          "toId": 1
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "voltage": 0,
+      "outgoing": [
+        {
+          "voltageSource": {
+            "voltage": 1
+          },
+          "toId": 0
+        },
+        {
+          "voltageSource": {
+            "voltage": 2
+          },
+          "toId": 4
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "outgoing": [
+        {
+          "currentSource": {},
+          "current": 2,
+          "toId": 3
+        },
+        {
+          "voltageSource": {
+            "voltage": 2
+          },
+          "toId": 4
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "outgoing": [
+        {
+          "currentSource": {},
+          "current": 2,
+          "toId": 1
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "outgoing": [
+        {
+          "voltageSource": {
+            "voltage": 1
+          },
+          "toId": 3
+        },
+        {
+          "currentSource": {},
+          "current": 2,
+          "toId": 2
+        }
+      ]
+    }
+  ]
+}

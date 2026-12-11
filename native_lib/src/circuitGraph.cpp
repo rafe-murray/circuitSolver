@@ -6,7 +6,6 @@
 #include <google/protobuf/json/json.h>
 #include <google/protobuf/util/json_util.h>
 #include <spdlog/spdlog.h>
-#include <uuid.h>
 
 #include <cassert>
 #include <expected>
@@ -25,6 +24,7 @@
 #include "circuit_solver/expression.h"
 #include "circuit_solver/proto.h"
 #include "circuit_solver/solver.h"
+#include "circuit_solver/util.h"
 #include "circuit_solver/vertex.h"
 
 using circuitsolver::constants::solutionCostThreshold;
@@ -105,7 +105,7 @@ auto CircuitGraph::hasEdge(const Edge& e) -> bool {
 auto CircuitGraph::addVertex(const Vertex& v) -> bool {
   // Only add the vertex if it doesn't already exist
   if (!hasVertex(v)) {
-    adjacencyList.insert_or_assign(v.getId(), std::vector<uuids::uuid>());
+    adjacencyList.insert_or_assign(v.getId(), std::vector<Id>());
     vertices.insert_or_assign(v.getId(), std::make_unique<Vertex>(v));
     return true;
   }
@@ -200,36 +200,41 @@ auto CircuitGraph::operator==(const CircuitGraph& other) const -> bool {
 auto CircuitGraph::toProto() const -> proto::CircuitGraph {
   proto::CircuitGraph proto;
   for (auto& vertex : getVertices()) {
-    const std::string vertexId = uuids::to_string(vertex.getId());
-    (*proto.mutable_vertices()).insert({vertexId, proto::Vertex()});
-    auto* protoVertex = &proto.mutable_vertices()->at(vertexId);
+    auto* protoVertex = proto.add_vertices();
     vertex.toProto(protoVertex);
-  }
-  for (auto& edge : getEdges()) {
-    const std::string edgeId = uuids::to_string(edge.getId());
-    (*proto.mutable_edges()).insert({edgeId, proto::Edge()});
-    auto* protoEdge = &proto.mutable_edges()->at(edgeId);
-    edge.toProto(protoEdge);
+    for (auto edgeId : adjacencyList.at(vertex.getId())) {
+      auto& edge = *edges.at(edgeId);
+      if (edge.getFrom() == vertex) {
+        edge.toProto(protoVertex->add_outgoing());
+      }
+    }
   }
   return proto;
 }
 auto CircuitGraph::fromProto(const proto::CircuitGraph& proto)
     -> std::optional<std::unique_ptr<CircuitGraph>> {
   auto cg = std::make_unique<CircuitGraph>();
+  // All vertices must be added before any edges so that edges can refer to
+  // vertices that appear later in the message
   for (const auto& protoVertex : proto.vertices()) {
-    if (auto vertex = Vertex::fromProto(protoVertex.second);
-        vertex.has_value()) {
+    if (auto vertex = Vertex::fromProto(protoVertex); vertex.has_value()) {
       cg->addVertex(vertex.value());
     } else {
       return std::nullopt;
     }
   }
-  for (const auto& protoEdge : proto.edges()) {
-    if (auto edge = Edge::fromProto(protoEdge.second, cg->vertices);
-        edge.has_value()) {
-      cg->addEdge(std::make_unique<Edge>(std::move(edge.value())));
-    } else {
-      return std::nullopt;
+  auto nextEdgeId = Id{0};
+  for (const auto& protoVertex : proto.vertices()) {
+    const Vertex& from = *cg->vertices.at(Id{protoVertex.id()});
+    for (const auto& protoEdge : protoVertex.outgoing()) {
+      if (auto edge =
+              Edge::fromProto(nextEdgeId, from, protoEdge, cg->vertices);
+          edge.has_value()) {
+        cg->addEdge(std::make_unique<Edge>(std::move(edge.value())));
+        nextEdgeId.value++;
+      } else {
+        return std::nullopt;
+      }
     }
   }
   return cg;

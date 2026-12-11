@@ -71,7 +71,7 @@ target_sources(
     src/expressionNode.cpp
     src/logging.cpp
     src/solver.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../proto/circuit_solver/v1alpha1/circuit_graph_message.proto
+    ${CMAKE_CURRENT_SOURCE_DIR}/../proto/circuitsolver/v2alpha1/circuit_graph_message.proto
 )
 target_include_directories(circuitsolver PUBLIC include)
 
@@ -80,7 +80,6 @@ include(FetchContent)
 find_package(Ceres CONFIG REQUIRED)
 find_package(Eigen3 CONFIG REQUIRED)
 find_package(Protobuf CONFIG REQUIRED)
-find_package(stduuid CONFIG REQUIRED)
 find_package(glog CONFIG REQUIRED)
 find_package(absl CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
@@ -89,10 +88,6 @@ find_package(spdlog CONFIG REQUIRED)
 protobuf_generate(
   TARGET circuitsolver
   IMPORT_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/../proto)
-
-# install(FILES "${CMAKE_CURRENT_BINARY_DIR}/circuit_solver/v1alpha1/circuit_graph_message.pb.h"
-#   DESTINATION include
-# )
 
 # generated protobuf headers will be in current (build) directory
 set(CMAKE_INCLUDE_CURRENT_DIR TRUE)
@@ -105,7 +100,6 @@ target_link_libraries(circuitsolver PUBLIC
   absl::log
   glog::glog
   spdlog::spdlog
-  stduuid
 )
 
 target_compile_definitions(circuitsolver PRIVATE
@@ -120,7 +114,7 @@ install(TARGETS circuitsolver
 )
 
 install(DIRECTORY include DESTINATION include)
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/circuit_solver/v1alpha1/circuit_graph_message.pb.h" DESTINATION include)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/circuitsolver/v2alpha1/circuit_graph_message.pb.h" DESTINATION include)
 
 # Compile the main executable add_executable(solver src/main.cpp)
 # target_link_libraries(solver PRIVATE circuitsolver)
@@ -134,6 +128,7 @@ if(CIRCUITSOLVER_BUILD_TESTS)
     test/cApi.cpp
     test/circuit.cpp
     test/cppApi.cpp
+    test/load.cpp
     test/math.cpp
     test/solver.cpp
     test/utils.cpp

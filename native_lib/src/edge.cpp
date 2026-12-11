@@ -1,7 +1,5 @@
 #include "circuit_solver/edge.h"
 
-#include <uuid.h>
-
 #include <cassert>
 #include <memory>
 #include <optional>
@@ -9,6 +7,7 @@
 
 #include "circuit_solver/branch.h"
 #include "circuit_solver/proto.h"
+#include "circuit_solver/util.h"
 #include "circuit_solver/vertex.h"
 
 using circuitsolver::branch::BranchConnections;
@@ -24,12 +23,12 @@ using circuitsolver::branch::ZenerDiodeParameters;
 
 using namespace circuitsolver::edge;
 
-Edge::Edge(uuids::uuid id, std::unique_ptr<Branch> branch)
+Edge::Edge(Id id, std::unique_ptr<Branch> branch)
     : id(id), branch(std::move(branch)) {}
 
 Edge::Edge(const Edge& other) : id(other.id), branch(other.branch->copy()) {}
 
-auto Edge::getId() const -> uuids::uuid { return id; };
+auto Edge::getId() const -> Id { return id; };
 auto Edge::getFrom() const -> Vertex { return branch->getFrom(); };
 auto Edge::getTo() const -> Vertex { return branch->getTo(); };
 /**
@@ -42,10 +41,7 @@ auto Edge::getConstraint() const -> Expression {
   return branch->getConstraint();
 }
 
-void Edge::toProto(proto::Edge* proto) {
-  branch->toProto(proto);
-  proto->set_id(uuids::to_string(id));
-}
+void Edge::toProto(proto::Edge* proto) { branch->toProto(proto); }
 
 inline auto parseCurrentSource(const proto::Edge& proto, const Vertex& from,
                                const Vertex& to)
@@ -95,27 +91,17 @@ inline auto parseRealDiode(const proto::Edge& proto, const Vertex& from,
       RealDiodeParameters{.i0 = i0, .n = n, .vt = vt});
 }
 
-auto Edge::fromProto(const proto::Edge& proto, const VertexMap& vertices)
-    -> std::optional<Edge> {
-  if (!proto.has_from_id() || !proto.has_to_id() || !proto.has_id()) {
+auto Edge::fromProto(Id id, const Vertex& from, const proto::Edge& proto,
+                     const VertexMap& vertices) -> std::optional<Edge> {
+  if (!proto.has_to_id()) {
     return std::nullopt;
   }
-  std::optional<uuids::uuid> optionalFromId =
-      uuids::uuid::from_string(proto.from_id());
-  std::optional<uuids::uuid> optionalToId =
-      uuids::uuid::from_string(proto.to_id());
-  std::optional<uuids::uuid> optionalId = uuids::uuid::from_string(proto.id());
-  if (!optionalId.has_value() || !optionalToId.has_value() ||
-      !optionalFromId.has_value()) {
+  auto toEntry = vertices.find(Id{proto.to_id()});
+  if (toEntry == vertices.end()) {
     return std::nullopt;
   }
-  uuids::uuid id = optionalId.value();
-  uuids::uuid fromId = optionalFromId.value();
-  uuids::uuid toId = optionalToId.value();
-
   std::unique_ptr<Branch> newBranch;
-  const Vertex& from = *vertices.at(fromId);
-  const Vertex& to = *vertices.at(toId);
+  const Vertex& to = *toEntry->second;
   switch (proto.specific_branch_case()) {
     case proto::Edge::kCurrentSource: {
       newBranch = parseCurrentSource(proto, from, to);
