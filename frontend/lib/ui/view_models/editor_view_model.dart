@@ -109,7 +109,7 @@ class EditorViewModel extends _$EditorViewModel {
   }
 
   Future<void> moveEndpoint(EndpointId endpointId, Offset newPos) async {
-    _undoableCommand(() async {
+    await _undoableCommand(() async {
       final circuit = (await circuitModel);
 
       final endpoint = circuit.endpoints[endpointId];
@@ -118,20 +118,20 @@ class EditorViewModel extends _$EditorViewModel {
       }
       final newEndpoint = endpoint.copyWith(pos: newPos);
       circuit.endpoints.update(endpointId, (value) => newEndpoint);
-      ref.read(circuitRepositoryProvider).saveCircuit(circuit);
+      await ref.read(circuitRepositoryProvider).saveCircuit(circuit);
     });
   }
 
   Future<void> undo() async {
     assert(canUndo);
     final previousCircuit = _manager.undo(await circuitModel);
-    ref.read(circuitRepositoryProvider).saveCircuit(previousCircuit);
+    await ref.read(circuitRepositoryProvider).saveCircuit(previousCircuit);
   }
 
   Future<void> redo() async {
     assert(canRedo);
     final newCircuit = _manager.redo(await circuitModel);
-    ref.read(circuitRepositoryProvider).saveCircuit(newCircuit);
+    await ref.read(circuitRepositoryProvider).saveCircuit(newCircuit);
   }
 
   Future<void> updateCircuit(UpdateAction action) async {

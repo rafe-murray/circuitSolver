@@ -130,5 +130,42 @@ void main() {
         unorderedEquals([component.fromId, component.toId]),
       );
     });
+
+    test('moveEndpoint has saved the new position when it returns', () async {
+      final container = makeContainer();
+      final provider = editorViewModelProvider(circuitId: circuitId);
+      await container.read(provider.future);
+      await container.read(provider.notifier).addWire();
+      final endpointId = (await storedCircuit()).wires.single.endpoint1Id;
+
+      await container
+          .read(provider.notifier)
+          .moveEndpoint(endpointId, const Offset(10, 20));
+
+      expect(
+        (await storedCircuit()).endpoints[endpointId]!.pos,
+        const Offset(10, 20),
+      );
+    });
+
+    test('undo and redo have saved the circuit when they return', () async {
+      final container = makeContainer();
+      final provider = editorViewModelProvider(circuitId: circuitId);
+      await container.read(provider.future);
+      final viewModel = container.read(provider.notifier);
+      await viewModel.addWire();
+      final endpointId = (await storedCircuit()).wires.single.endpoint1Id;
+      final originalPos = (await storedCircuit()).endpoints[endpointId]!.pos;
+      await viewModel.moveEndpoint(endpointId, const Offset(10, 20));
+
+      await viewModel.undo();
+      expect((await storedCircuit()).endpoints[endpointId]!.pos, originalPos);
+
+      await viewModel.redo();
+      expect(
+        (await storedCircuit()).endpoints[endpointId]!.pos,
+        const Offset(10, 20),
+      );
+    });
   });
 }
