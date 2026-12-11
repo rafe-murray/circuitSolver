@@ -8,18 +8,18 @@ void main() {
   const uuid = Uuid();
 
   // Resistor A spans (100,100)->(160,100); resistor B spans (400,400)->(460,400).
-  final aFrom = EndpointModel(pos: const Offset(100, 100), id: uuid.v7obj());
-  final aTo = EndpointModel(pos: const Offset(160, 100), id: uuid.v7obj());
-  final bFrom = EndpointModel(pos: const Offset(400, 400), id: uuid.v7obj());
-  final bTo = EndpointModel(pos: const Offset(460, 400), id: uuid.v7obj());
+  const aFrom = EndpointModel(pos: Offset(100, 100), id: EndpointId(0));
+  const aTo = EndpointModel(pos: Offset(160, 100), id: EndpointId(1));
+  const bFrom = EndpointModel(pos: Offset(400, 400), id: EndpointId(2));
+  const bTo = EndpointModel(pos: Offset(460, 400), id: EndpointId(3));
   final componentA = ComponentModel(
-    id: uuid.v7obj(),
+    id: const ComponentId(0),
     fromId: aFrom.id,
     toId: aTo.id,
     branch: const Resistor(),
   );
   final componentB = ComponentModel(
-    id: uuid.v7obj(),
+    id: const ComponentId(1),
     fromId: bFrom.id,
     toId: bTo.id,
     branch: const Resistor(),
@@ -34,11 +34,7 @@ void main() {
   );
 
   LassoTool tool(CircuitModel c) =>
-      Tool.fromMeta(
-            meta: selectionToolGroup.tools.single,
-            uuid: uuid,
-            circuit: c,
-          )
+      Tool.fromMeta(meta: selectionToolGroup.tools.single, circuit: c)
           as LassoTool;
 
   test('the lasso group exposes a single sub-tool', () {

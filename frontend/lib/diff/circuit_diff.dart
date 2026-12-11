@@ -1,5 +1,4 @@
 import 'package:diffutil_dart/diffutil.dart';
-import 'package:uuid/uuid.dart';
 import 'item_diff.dart';
 import 'map_diff.dart';
 import 'list_diff.dart';
@@ -10,12 +9,12 @@ import '../data/model/circuit_models.dart';
 class CircuitDiff {
   final ListDiff<ComponentModel> _componentDiff;
   final ListDiff<WireModel> _wireDiff;
-  final MapDiff<UuidValue, EndpointModel> _endpointDiff;
+  final MapDiff<EndpointId, EndpointModel> _endpointDiff;
   final ItemDiff<String?> _nameDiff;
   const CircuitDiff(
     ListDiff<ComponentModel> componentDiff,
     ListDiff<WireModel> wireDiff,
-    MapDiff<UuidValue, EndpointModel> endpointDiff,
+    MapDiff<EndpointId, EndpointModel> endpointDiff,
     ItemDiff<String?> nameDiff,
   ) : _componentDiff = componentDiff,
       _wireDiff = wireDiff,

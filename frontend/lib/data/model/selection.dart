@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
-import 'package:uuid/uuid_value.dart';
+import 'package:frontend/data/model/ids.dart';
 
 /// The result of a selection gesture in the editor: the set of components and
 /// endpoints the user currently has selected.
@@ -11,10 +11,10 @@ import 'package:uuid/uuid_value.dart';
 @immutable
 class Selection {
   /// Ids of the selected components.
-  final Set<UuidValue> componentIds;
+  final Set<ComponentId> componentIds;
 
   /// Ids of the selected endpoints.
-  final Set<UuidValue> endpointIds;
+  final Set<EndpointId> endpointIds;
 
   /// Creates a selection containing the given component and endpoint ids.
   const Selection({this.componentIds = const {}, this.endpointIds = const {}});
@@ -26,10 +26,10 @@ class Selection {
   bool get isEmpty => componentIds.isEmpty && endpointIds.isEmpty;
 
   /// Whether the component with [id] is selected.
-  bool hasComponent(UuidValue id) => componentIds.contains(id);
+  bool hasComponent(ComponentId id) => componentIds.contains(id);
 
   /// Whether the endpoint with [id] is selected.
-  bool hasEndpoint(UuidValue id) => endpointIds.contains(id);
+  bool hasEndpoint(EndpointId id) => endpointIds.contains(id);
 
   @override
   bool operator ==(Object other) =>

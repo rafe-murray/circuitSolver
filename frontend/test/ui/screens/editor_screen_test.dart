@@ -69,11 +69,7 @@ void main() {
         editorViewModelProvider(circuitId: circuitId).future,
       );
 
-      final tool = Tool.fromMeta(
-        meta: resistorMeta(),
-        uuid: const Uuid(),
-        circuit: circuit,
-      );
+      final tool = Tool.fromMeta(meta: resistorMeta(), circuit: circuit);
       tool as AddComponentTool;
       await viewModel.updateCircuit(
         tool.addComponentAtPos(circuit, const Offset(120, 90)),
@@ -101,11 +97,7 @@ void main() {
       );
 
       final tool =
-          Tool.fromMeta(
-                meta: resistorMeta(),
-                uuid: const Uuid(),
-                circuit: circuit,
-              )
+          Tool.fromMeta(meta: resistorMeta(), circuit: circuit)
               as AddComponentTool;
       await viewModel.updateCircuit(
         tool.addComponentBetween(
@@ -192,11 +184,7 @@ void main() {
         editorViewModelProvider(circuitId: circuitId).future,
       );
       final tool =
-          Tool.fromMeta(
-                meta: resistorMeta(),
-                uuid: const Uuid(),
-                circuit: circuit,
-              )
+          Tool.fromMeta(meta: resistorMeta(), circuit: circuit)
               as AddComponentTool;
       await viewModel.updateCircuit(
         tool.addComponentAtPos(circuit, const Offset(120, 90)),

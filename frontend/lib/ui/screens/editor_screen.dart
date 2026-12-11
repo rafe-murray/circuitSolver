@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frontend/config/repository_providers.dart';
 import 'package:frontend/data/model/circuit_models.dart';
 import 'package:frontend/ui/view_models/editor_view_model.dart';
 import 'package:frontend/ui/view_models/tool/tool.dart';
@@ -92,11 +91,7 @@ class _CircuitCanvasState extends ConsumerState<_CircuitCanvas> {
         if (selectedTool == null) {
           return CircuitView(circuitModel: model);
         }
-        final tool = Tool.fromMeta(
-          meta: selectedTool,
-          uuid: ref.read(uuidProvider),
-          circuit: model,
-        );
+        final tool = Tool.fromMeta(meta: selectedTool, circuit: model);
         switch (tool) {
           case AddComponentTool():
             return AddComponentKeyboardListener(

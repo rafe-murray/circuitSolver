@@ -57,7 +57,6 @@ class AddComponentTool extends Tool {
   AddComponentTool._({
     required this.branch,
     required String id,
-    required super.uuid,
     required super.circuit,
   }) : super._(
          meta: createMeta(id: id, branch: branch),
@@ -73,18 +72,16 @@ class AddComponentTool extends Tool {
     required Offset to,
   }) => () {
     print("Adding ${branch.kind} to circuit ${circuit.id} from $from to $to");
-    final fromEndpoint = EndpointModel(pos: from, id: uuid.v7obj());
-    final toEndpoint = EndpointModel(pos: to, id: uuid.v7obj());
+    final fromEndpoint = EndpointModel(pos: from, id: circuit.nextEndpointId());
+    circuit.endpoints[fromEndpoint.id] = fromEndpoint;
+    final toEndpoint = EndpointModel(pos: to, id: circuit.nextEndpointId());
+    circuit.endpoints[toEndpoint.id] = toEndpoint;
     final newComponent = ComponentModel(
-      id: uuid.v7obj(),
+      id: circuit.nextComponentId(),
       fromId: fromEndpoint.id,
       toId: toEndpoint.id,
       branch: branch,
     );
-    circuit.endpoints.addEntries([
-      MapEntry(fromEndpoint.id, fromEndpoint),
-      MapEntry(toEndpoint.id, toEndpoint),
-    ]);
     circuit.components.add(newComponent);
     return circuit;
   };

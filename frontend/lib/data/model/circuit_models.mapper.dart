@@ -40,10 +40,10 @@ class CircuitModelMapper extends ClassMapperBase<CircuitModel> {
     'wires',
     _$wires,
   );
-  static Map<UuidValue, EndpointModel> _$endpoints(CircuitModel v) =>
+  static Map<EndpointId, EndpointModel> _$endpoints(CircuitModel v) =>
       v.endpoints;
-  static const Field<CircuitModel, Map<UuidValue, EndpointModel>> _f$endpoints =
-      Field('endpoints', _$endpoints);
+  static const Field<CircuitModel, Map<EndpointId, EndpointModel>>
+  _f$endpoints = Field('endpoints', _$endpoints, hook: IntKeyedMapHook());
 
   @override
   final MappableFields<CircuitModel> fields = const {
@@ -136,7 +136,7 @@ abstract class CircuitModelCopyWith<$R, $In extends CircuitModel, $Out>
   get wires;
   MapCopyWith<
     $R,
-    UuidValue,
+    EndpointId,
     EndpointModel,
     EndpointModelCopyWith<$R, EndpointModel, EndpointModel>
   >
@@ -146,7 +146,7 @@ abstract class CircuitModelCopyWith<$R, $In extends CircuitModel, $Out>
     String? name,
     List<ComponentModel>? components,
     List<WireModel>? wires,
-    Map<UuidValue, EndpointModel>? endpoints,
+    Map<EndpointId, EndpointModel>? endpoints,
   });
   CircuitModelCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
 }
@@ -180,7 +180,7 @@ class _CircuitModelCopyWithImpl<$R, $Out>
   @override
   MapCopyWith<
     $R,
-    UuidValue,
+    EndpointId,
     EndpointModel,
     EndpointModelCopyWith<$R, EndpointModel, EndpointModel>
   >
@@ -195,7 +195,7 @@ class _CircuitModelCopyWithImpl<$R, $Out>
     Object? name = $none,
     List<ComponentModel>? components,
     List<WireModel>? wires,
-    Map<UuidValue, EndpointModel>? endpoints,
+    Map<EndpointId, EndpointModel>? endpoints,
   }) => $apply(
     FieldCopyWithData({
       if (id != null) #id: id,
@@ -236,15 +236,18 @@ class ComponentModelMapper extends ClassMapperBase<ComponentModel> {
   @override
   final String id = 'ComponentModel';
 
-  static UuidValue _$id(ComponentModel v) => v.id;
-  static const Field<ComponentModel, UuidValue> _f$id = Field('id', _$id);
-  static UuidValue _$fromId(ComponentModel v) => v.fromId;
-  static const Field<ComponentModel, UuidValue> _f$fromId = Field(
+  static ComponentId _$id(ComponentModel v) => v.id;
+  static const Field<ComponentModel, ComponentId> _f$id = Field('id', _$id);
+  static EndpointId _$fromId(ComponentModel v) => v.fromId;
+  static const Field<ComponentModel, EndpointId> _f$fromId = Field(
     'fromId',
     _$fromId,
   );
-  static UuidValue _$toId(ComponentModel v) => v.toId;
-  static const Field<ComponentModel, UuidValue> _f$toId = Field('toId', _$toId);
+  static EndpointId _$toId(ComponentModel v) => v.toId;
+  static const Field<ComponentModel, EndpointId> _f$toId = Field(
+    'toId',
+    _$toId,
+  );
   static BranchModel _$branch(ComponentModel v) => v.branch;
   static const Field<ComponentModel, BranchModel> _f$branch = Field(
     'branch',
@@ -341,9 +344,9 @@ abstract class ComponentModelCopyWith<$R, $In extends ComponentModel, $Out>
   BranchModelCopyWith<$R, BranchModel, BranchModel> get branch;
   CurrentCopyWith<$R, Current, Current>? get current;
   $R call({
-    UuidValue? id,
-    UuidValue? fromId,
-    UuidValue? toId,
+    ComponentId? id,
+    EndpointId? fromId,
+    EndpointId? toId,
     BranchModel? branch,
     Current? current,
   });
@@ -368,9 +371,9 @@ class _ComponentModelCopyWithImpl<$R, $Out>
       $value.current?.copyWith.$chain((v) => call(current: v));
   @override
   $R call({
-    UuidValue? id,
-    UuidValue? fromId,
-    UuidValue? toId,
+    ComponentId? id,
+    EndpointId? fromId,
+    EndpointId? toId,
     BranchModel? branch,
     Object? current = $none,
   }) => $apply(
@@ -576,15 +579,15 @@ class WireModelMapper extends ClassMapperBase<WireModel> {
   @override
   final String id = 'WireModel';
 
-  static UuidValue _$id(WireModel v) => v.id;
-  static const Field<WireModel, UuidValue> _f$id = Field('id', _$id);
-  static UuidValue _$endpoint1Id(WireModel v) => v.endpoint1Id;
-  static const Field<WireModel, UuidValue> _f$endpoint1Id = Field(
+  static WireId _$id(WireModel v) => v.id;
+  static const Field<WireModel, WireId> _f$id = Field('id', _$id);
+  static EndpointId _$endpoint1Id(WireModel v) => v.endpoint1Id;
+  static const Field<WireModel, EndpointId> _f$endpoint1Id = Field(
     'endpoint1Id',
     _$endpoint1Id,
   );
-  static UuidValue _$endpoint2Id(WireModel v) => v.endpoint2Id;
-  static const Field<WireModel, UuidValue> _f$endpoint2Id = Field(
+  static EndpointId _$endpoint2Id(WireModel v) => v.endpoint2Id;
+  static const Field<WireModel, EndpointId> _f$endpoint2Id = Field(
     'endpoint2Id',
     _$endpoint2Id,
   );
@@ -663,7 +666,7 @@ extension WireModelValueCopy<$R, $Out> on ObjectCopyWith<$R, WireModel, $Out> {
 
 abstract class WireModelCopyWith<$R, $In extends WireModel, $Out>
     implements ClassCopyWith<$R, $In, $Out> {
-  $R call({UuidValue? id, UuidValue? endpoint1Id, UuidValue? endpoint2Id});
+  $R call({WireId? id, EndpointId? endpoint1Id, EndpointId? endpoint2Id});
   WireModelCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
 }
 
@@ -676,7 +679,7 @@ class _WireModelCopyWithImpl<$R, $Out>
   late final ClassMapperBase<WireModel> $mapper =
       WireModelMapper.ensureInitialized();
   @override
-  $R call({UuidValue? id, UuidValue? endpoint1Id, UuidValue? endpoint2Id}) =>
+  $R call({WireId? id, EndpointId? endpoint1Id, EndpointId? endpoint2Id}) =>
       $apply(
         FieldCopyWithData({
           if (id != null) #id: id,
@@ -715,8 +718,8 @@ class EndpointModelMapper extends ClassMapperBase<EndpointModel> {
 
   static Offset _$pos(EndpointModel v) => v.pos;
   static const Field<EndpointModel, Offset> _f$pos = Field('pos', _$pos);
-  static UuidValue _$id(EndpointModel v) => v.id;
-  static const Field<EndpointModel, UuidValue> _f$id = Field('id', _$id);
+  static EndpointId _$id(EndpointModel v) => v.id;
+  static const Field<EndpointModel, EndpointId> _f$id = Field('id', _$id);
   static Voltage? _$voltage(EndpointModel v) => v.voltage;
   static const Field<EndpointModel, Voltage> _f$voltage = Field(
     'voltage',
@@ -802,7 +805,7 @@ extension EndpointModelValueCopy<$R, $Out>
 abstract class EndpointModelCopyWith<$R, $In extends EndpointModel, $Out>
     implements ClassCopyWith<$R, $In, $Out> {
   VoltageCopyWith<$R, Voltage, Voltage>? get voltage;
-  $R call({Offset? pos, UuidValue? id, Voltage? voltage});
+  $R call({Offset? pos, EndpointId? id, Voltage? voltage});
   EndpointModelCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
 }
 
@@ -818,7 +821,7 @@ class _EndpointModelCopyWithImpl<$R, $Out>
   VoltageCopyWith<$R, Voltage, Voltage>? get voltage =>
       $value.voltage?.copyWith.$chain((v) => call(voltage: v));
   @override
-  $R call({Offset? pos, UuidValue? id, Object? voltage = $none}) => $apply(
+  $R call({Offset? pos, EndpointId? id, Object? voltage = $none}) => $apply(
     FieldCopyWithData({
       if (pos != null) #pos: pos,
       if (id != null) #id: id,
@@ -1545,9 +1548,9 @@ class PatchCircuitModelMapper extends ClassMapperBase<PatchCircuitModel> {
     _$wires,
     opt: true,
   );
-  static Patch<UuidValue, EndpointModel>? _$endpoints(PatchCircuitModel v) =>
+  static Patch<EndpointId, EndpointModel>? _$endpoints(PatchCircuitModel v) =>
       v.endpoints;
-  static const Field<PatchCircuitModel, Patch<UuidValue, EndpointModel>>
+  static const Field<PatchCircuitModel, Patch<EndpointId, EndpointModel>>
   _f$endpoints = Field('endpoints', _$endpoints, opt: true);
 
   @override
@@ -1658,9 +1661,9 @@ abstract class PatchCircuitModelCopyWith<
   get wires;
   PatchCopyWith<
     $R,
-    Patch<UuidValue, EndpointModel>,
-    Patch<UuidValue, EndpointModel>,
-    UuidValue,
+    Patch<EndpointId, EndpointModel>,
+    Patch<EndpointId, EndpointModel>,
+    EndpointId,
     EndpointModel
   >?
   get endpoints;
@@ -1669,7 +1672,7 @@ abstract class PatchCircuitModelCopyWith<
     String? name,
     Patch<int, ComponentModel>? components,
     Patch<int, WireModel>? wires,
-    Patch<UuidValue, EndpointModel>? endpoints,
+    Patch<EndpointId, EndpointModel>? endpoints,
   });
   PatchCircuitModelCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(
     Then<$Out2, $R2> t,
@@ -1706,9 +1709,9 @@ class _PatchCircuitModelCopyWithImpl<$R, $Out>
   @override
   PatchCopyWith<
     $R,
-    Patch<UuidValue, EndpointModel>,
-    Patch<UuidValue, EndpointModel>,
-    UuidValue,
+    Patch<EndpointId, EndpointModel>,
+    Patch<EndpointId, EndpointModel>,
+    EndpointId,
     EndpointModel
   >?
   get endpoints => $value.endpoints?.copyWith.$chain((v) => call(endpoints: v));

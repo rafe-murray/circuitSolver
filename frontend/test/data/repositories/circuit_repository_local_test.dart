@@ -52,12 +52,12 @@ void main() {
     /// Series circuit: ref (0 V) --[VS 5 V]--> v1 --[R 2 Ω]--> v2 --[R 3 Ω]--> ref
     /// Expected solution: v1 = 5 V, v2 = 3 V, every branch current = 1 A.
     final uuid = Uuid();
-    final refId = uuid.v7obj();
-    final v1Id = uuid.v7obj();
-    final v2Id = uuid.v7obj();
-    final vsId = uuid.v7obj();
-    final r1Id = uuid.v7obj();
-    final r2Id = uuid.v7obj();
+    const refId = EndpointId(0);
+    const v1Id = EndpointId(1);
+    const v2Id = EndpointId(2);
+    const vsId = ComponentId(0);
+    const r1Id = ComponentId(1);
+    const r2Id = ComponentId(2);
 
     CircuitModel buildCircuit() {
       return CircuitModel(
@@ -125,7 +125,7 @@ void main() {
         expect(r1.resistor.resistance, 2);
         expect(r2.resistor.resistance, 3);
         expect(r2.toId, ref.id);
-        expect({vs.id, r1.id, r2.id}, hasLength(3));
+        expect([vs.id, r1.id, r2.id], [vsId.value, r1Id.value, r2Id.value]);
       },
     );
 
@@ -185,8 +185,8 @@ void main() {
     );
 
     test('maps currents back onto parallel components by edge id', () async {
-      final rAId = uuid.v7obj();
-      final rBId = uuid.v7obj();
+      const rAId = ComponentId(3);
+      const rBId = ComponentId(4);
       // ref (0 V) --[VS 6 V]--> v1, with 2 Ω and 3 Ω resistors from v1 to ref
       final circuit = CircuitModel(
         id: uuid.v7obj(),

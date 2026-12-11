@@ -29,6 +29,29 @@ class UuidValueMapper extends SimpleMapper<UuidValue> {
   }
 }
 
+/// Converts the keys of a [Map] with [int] keys (including extension types on
+/// [int], such as `EndpointId`) to [String]s and back, since JSON objects only
+/// allow [String] keys.
+///
+/// Apply it to a field with `@MappableField(hook: IntKeyedMapHook())`.
+class IntKeyedMapHook extends MappingHook {
+  const IntKeyedMapHook();
+
+  @override
+  Object? beforeDecode(Object? value) {
+    if (value is! Map) return value;
+    return value.map(
+      (key, entry) => MapEntry(key is String ? int.parse(key) : key, entry),
+    );
+  }
+
+  @override
+  Object? afterEncode(Object? value) {
+    if (value is! Map) return value;
+    return value.map((key, entry) => MapEntry(key.toString(), entry));
+  }
+}
+
 /// Serializes an [Offset] to and from a [Map]
 class OffsetMapper extends SimpleMapper<Offset> {
   const OffsetMapper();

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/data/model/selection.dart';
-import 'package:uuid/uuid.dart';
+import 'package:frontend/data/model/ids.dart';
 
 void main() {
   // A 100x100 square lasso with its top-left corner at (0, 0).
@@ -17,8 +17,8 @@ void main() {
     });
 
     test('value equality ignores set ordering', () {
-      final a = const Uuid().v7obj();
-      final b = const Uuid().v7obj();
+      const a = ComponentId(0);
+      const b = ComponentId(1);
       expect(
         Selection(componentIds: {a, b}),
         equals(Selection(componentIds: {b, a})),

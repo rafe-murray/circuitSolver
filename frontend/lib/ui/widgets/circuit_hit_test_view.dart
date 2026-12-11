@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:frontend/data/model/circuit_models.dart';
 import 'package:frontend/ui/core/themes/circuit_theme.dart';
 import 'package:frontend/ui/widgets/circuit_view.dart';
-import 'package:uuid/uuid_value.dart';
 
 /// Wraps a [CircuitView] with a layer of transparent hit-target widgets, one
 /// per endpoint and one per component, so tools can detect pointer hits on
@@ -25,10 +24,10 @@ class CircuitHitTestView extends StatelessWidget {
   final double scalingFactor;
 
   /// Called with an endpoint's id when its target is tapped.
-  final void Function(UuidValue endpointId)? onEndpointHit;
+  final void Function(EndpointId endpointId)? onEndpointHit;
 
   /// Called with a component's id when its target is tapped.
-  final void Function(UuidValue componentId)? onComponentHit;
+  final void Function(ComponentId componentId)? onComponentHit;
 
   /// Radius, in canvas units, of an endpoint's circular hit target.
   static const endpointHitRadius = 12.0;
@@ -90,7 +89,7 @@ class CircuitHitTestView extends StatelessWidget {
     ];
   }
 
-  Widget _endpointTarget(UuidValue id, EndpointModel endpoint) {
+  Widget _endpointTarget(EndpointId id, EndpointModel endpoint) {
     final pos = endpoint.pos * scalingFactor;
     final r = endpointHitRadius * scalingFactor;
     return Positioned(

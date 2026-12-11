@@ -71,7 +71,7 @@ class EditorViewModel extends _$EditorViewModel {
       final circuit = await circuitModel;
       circuit.components.add(
         ComponentModel(
-          id: ref.read(uuidProvider).v7obj(),
+          id: circuit.nextComponentId(),
           fromId: from.id,
           toId: to.id,
           branch: branch,
@@ -91,7 +91,7 @@ class EditorViewModel extends _$EditorViewModel {
       final endpoint2 = await _createEndpoint(to);
       circuit.wires.add(
         WireModel(
-          id: ref.read(uuidProvider).v7obj(),
+          id: circuit.nextWireId(),
           endpoint1Id: endpoint1.id,
           endpoint2Id: endpoint2.id,
         ),
@@ -105,7 +105,7 @@ class EditorViewModel extends _$EditorViewModel {
     return await circuitModel;
   }
 
-  Future<void> moveEndpoint(UuidValue endpointId, Offset newPos) async {
+  Future<void> moveEndpoint(EndpointId endpointId, Offset newPos) async {
     _undoableCommand(() async {
       final circuit = (await circuitModel);
 
@@ -142,7 +142,7 @@ class EditorViewModel extends _$EditorViewModel {
   Future<EndpointModel> _createEndpoint(Offset position) async {
     final endpoint = EndpointModel(
       pos: position,
-      id: ref.read(uuidProvider).v7obj(),
+      id: (await circuitModel).nextEndpointId(),
     );
     await ref
         .read(circuitRepositoryProvider)

@@ -6,7 +6,6 @@ import 'package:frontend/data/services/local/local_storage_service.dart';
 import 'package:frontend/data/services/local/model/circuit_local_storage_model.dart';
 import 'package:frontend/utils/exceptions.dart';
 import 'package:frontend/utils/result.dart';
-import 'package:uuid/uuid.dart';
 import 'package:uuid/uuid_value.dart';
 
 class CircuitRepositoryLocal implements CircuitRepository {
@@ -20,12 +19,12 @@ class CircuitRepositoryLocal implements CircuitRepository {
 
   @override
   Future<Result<CircuitModel>> solveCircuit(CircuitModel circuit) async {
-    final graphIds = _GraphIds(circuit);
+    final vertexIds = _VertexIds(circuit);
     return (await _localSolverService.solve(
-      circuit.toCircuitGraph(graphIds),
+      circuit.toCircuitGraph(vertexIds),
     )).transform(
       (circuitGraphMessage) =>
-          circuit.copyWithGraph(circuitGraphMessage, graphIds),
+          circuit.copyWithGraph(circuitGraphMessage, vertexIds),
     );
   }
 
@@ -84,7 +83,7 @@ class CircuitRepositoryLocal implements CircuitRepository {
     final oldCircuitLocalStorageModel = oldCircuitResult.valueOrThrow();
     final oldCircuit = oldCircuitLocalStorageModel.circuit;
     final endpointsPatch = circuit.endpoints;
-    final Map<UuidValue, EndpointModel>? newEndpoints;
+    final Map<EndpointId, EndpointModel>? newEndpoints;
     switch (endpointsPatch) {
       case Add():
         oldCircuit.endpoints.addEntries(
@@ -168,42 +167,29 @@ class CircuitRepositoryLocal implements CircuitRepository {
   }
 }
 
-/// Maps the UUIDs used by [CircuitModel] to the int32 ids used by
+/// Maps the endpoints of a [CircuitModel] to the vertex ids used by
 /// [CircuitGraphMessage].
-class _GraphIds {
-  _GraphIds(CircuitModel circuit) {
+///
+/// Endpoints joined by a wire are merged into a single vertex. Components need
+/// no mapping since their [ComponentId] is used as the edge id.
+class _VertexIds {
+  _VertexIds(CircuitModel circuit) {
     for (WireModel wire in circuit.wires) {
-      _removedToReplacementVertexIds[wire.endpoint1Id] = wire.id;
-      _removedToReplacementVertexIds[wire.endpoint2Id] = wire.id;
-    }
-    for (final (index, component) in circuit.components.indexed) {
-      _edgeIds[component.id] = index;
+      final vertexId = _nextVertexId++;
+      _vertexIds[wire.endpoint1Id] = vertexId;
+      _vertexIds[wire.endpoint2Id] = vertexId;
     }
   }
 
-  /// Endpoints joined by a wire are merged into a single vertex, identified
-  /// by the wire's id
-  final Map<UuidValue, UuidValue> _removedToReplacementVertexIds = {};
-  final Map<UuidValue, int> _vertexIds = {};
-  final Map<UuidValue, int> _edgeIds = {};
-
-  /// The id of the wire that replaces [endpointId], or [endpointId] if it is
-  /// not connected to a wire
-  UuidValue replacementVertexId(UuidValue endpointId) =>
-      _removedToReplacementVertexIds[endpointId] ?? endpointId;
+  final Map<EndpointId, int> _vertexIds = {};
+  int _nextVertexId = 0;
 
   /// The vertex id for [endpointId], assigning a new one if needed
-  int vertexId(UuidValue endpointId) => _vertexIds.putIfAbsent(
-    replacementVertexId(endpointId),
-    () => _vertexIds.length,
-  );
+  int vertexId(EndpointId endpointId) =>
+      _vertexIds.putIfAbsent(endpointId, () => _nextVertexId++);
 
   /// The vertex id for [endpointId], or null if it was never assigned one
-  int? existingVertexId(UuidValue endpointId) =>
-      _vertexIds[replacementVertexId(endpointId)];
-
-  /// The edge id for the component with [componentId]
-  int edgeId(UuidValue componentId) => _edgeIds[componentId]!;
+  int? existingVertexId(EndpointId endpointId) => _vertexIds[endpointId];
 }
 
 extension on EndpointModel {
@@ -217,9 +203,9 @@ extension on EndpointModel {
 }
 
 extension on ComponentModel {
-  CircuitGraphMessage_Edge toEdge({required int edgeId, required int toId}) {
+  CircuitGraphMessage_Edge toEdge({required int toId}) {
     final edge = CircuitGraphMessage_Edge(
-      id: edgeId,
+      id: id.value,
       toId: toId,
       current: current?.amps,
     );
@@ -299,13 +285,14 @@ extension on ComponentModel {
 
 extension on CircuitModel {
   // TODO: check if this needs validation
-  CircuitGraphMessage toCircuitGraph(_GraphIds graphIds) {
+  CircuitGraphMessage toCircuitGraph(_VertexIds vertexIds) {
     final Map<int, CircuitGraphMessage_Vertex> vertices = {};
-    CircuitGraphMessage_Vertex addVertex(UuidValue endpointId) {
+    CircuitGraphMessage_Vertex addVertex(EndpointId endpointId) {
       final endpoint = endpoints[endpointId]!;
+      final vertexId = vertexIds.vertexId(endpointId);
       final vertex = vertices.putIfAbsent(
-        graphIds.vertexId(endpointId),
-        () => endpoint.toVertex(graphIds.vertexId(endpointId)),
+        vertexId,
+        () => endpoint.toVertex(vertexId),
       );
       // Endpoints merged by a wire share a vertex, so take the voltage from
       // whichever one has it
@@ -318,12 +305,7 @@ extension on CircuitModel {
     for (ComponentModel component in components) {
       final fromVertex = addVertex(component.fromId);
       final toVertex = addVertex(component.toId);
-      fromVertex.outgoing.add(
-        component.toEdge(
-          edgeId: graphIds.edgeId(component.id),
-          toId: toVertex.id,
-        ),
-      );
+      fromVertex.outgoing.add(component.toEdge(toId: toVertex.id));
     }
 
     return CircuitGraphMessage(vertices: vertices.values);
@@ -331,7 +313,7 @@ extension on CircuitModel {
 
   CircuitModel copyWithGraph(
     CircuitGraphMessage circuitGraph,
-    _GraphIds graphIds,
+    _VertexIds vertexIds,
   ) {
     final verticesById = {
       for (final vertex in circuitGraph.vertices) vertex.id: vertex,
@@ -341,10 +323,10 @@ extension on CircuitModel {
         for (final edge in vertex.outgoing) edge.id: edge,
     };
 
-    final Map<UuidValue, EndpointModel> newEndpoints = {};
-    for (MapEntry<UuidValue, EndpointModel> endpointMapEntry
+    final Map<EndpointId, EndpointModel> newEndpoints = {};
+    for (MapEntry<EndpointId, EndpointModel> endpointMapEntry
         in endpoints.entries) {
-      final vertexId = graphIds.existingVertexId(endpointMapEntry.key);
+      final vertexId = vertexIds.existingVertexId(endpointMapEntry.key);
       final vertex = vertexId == null ? null : verticesById[vertexId];
       final EndpointModel newEndpoint;
       if (vertex == null) {
@@ -357,18 +339,12 @@ extension on CircuitModel {
 
     final newComponents = <ComponentModel>[];
     for (ComponentModel component in components) {
-      // Use the wire id if one matches up
-      final toId = graphIds.replacementVertexId(component.toId);
-      final fromId = graphIds.replacementVertexId(component.fromId);
-
-      final edge = edgesById[graphIds.edgeId(component.id)];
-      final ComponentModel componentWithEdge;
+      final edge = edgesById[component.id.value];
       if (edge == null) {
-        componentWithEdge = component;
+        newComponents.add(component);
       } else {
-        componentWithEdge = component.copyWithEdge(edge);
+        newComponents.add(component.copyWithEdge(edge));
       }
-      newComponents.add(componentWithEdge.copyWith(toId: toId, fromId: fromId));
     }
     return copyWith(endpoints: newEndpoints, components: newComponents);
   }

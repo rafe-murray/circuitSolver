@@ -10,10 +10,10 @@ import 'package:uuid/uuid.dart';
 void main() {
   const uuid = Uuid();
 
-  final from = EndpointModel(pos: const Offset(100, 100), id: uuid.v7obj());
-  final to = EndpointModel(pos: const Offset(200, 100), id: uuid.v7obj());
+  const from = EndpointModel(pos: Offset(100, 100), id: EndpointId(0));
+  const to = EndpointModel(pos: Offset(200, 100), id: EndpointId(1));
   final component = ComponentModel(
-    id: uuid.v7obj(),
+    id: const ComponentId(0),
     fromId: from.id,
     toId: to.id,
     branch: const Resistor(),
