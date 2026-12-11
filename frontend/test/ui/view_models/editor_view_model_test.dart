@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frontend/data/model/ids.dart';
+import 'package:frontend/config/repository_providers.dart';
+import 'package:frontend/data/model/circuit_models.dart';
+import 'package:frontend/data/services/local/local_storage_service.dart';
+import 'package:frontend/data/services/local/model/circuit_local_storage_model.dart';
 import 'package:frontend/data/model/selection.dart';
 import 'package:frontend/ui/view_models/editor_view_model.dart';
 import 'package:uuid/uuid.dart';
@@ -58,6 +61,73 @@ void main() {
       expect(
         container.read(currentSelectionProvider(circuitId: otherId)).isEmpty,
         isTrue,
+      );
+    });
+  });
+
+  group('EditorViewModel', () {
+    late CircuitSolverDatabase db;
+    late LocalStorageService storage;
+
+    setUp(() async {
+      db = CircuitSolverDatabase.memory();
+      addTearDown(db.close);
+      storage = LocalStorageService(db: db);
+      await storage.putCircuit(
+        CircuitLocalStorageModel(
+          id: circuitId,
+          name: 'Test circuit',
+          created: DateTime(2026),
+          modified: DateTime(2026),
+          circuit: CircuitModel(
+            id: circuitId,
+            name: 'Test circuit',
+            components: [],
+            wires: [],
+            endpoints: {},
+          ),
+        ),
+      );
+    });
+
+    ProviderContainer makeContainer() {
+      final container = ProviderContainer(
+        overrides: [databaseProvider.overrideWithValue(db)],
+      );
+      addTearDown(container.dispose);
+      return container;
+    }
+
+    Future<CircuitModel> storedCircuit() async =>
+        (await storage.getCircuit(circuitId)).valueOrThrow().circuit;
+
+    test('addWire keeps the endpoints it creates', () async {
+      final container = makeContainer();
+      final provider = editorViewModelProvider(circuitId: circuitId);
+      await container.read(provider.future);
+
+      await container.read(provider.notifier).addWire();
+
+      final circuit = await storedCircuit();
+      final wire = circuit.wires.single;
+      expect(
+        circuit.endpoints.keys,
+        unorderedEquals([wire.endpoint1Id, wire.endpoint2Id]),
+      );
+    });
+
+    test('addComponent keeps the endpoints it creates', () async {
+      final container = makeContainer();
+      final provider = editorViewModelProvider(circuitId: circuitId);
+      await container.read(provider.future);
+
+      await container.read(provider.notifier).addComponent(const Resistor());
+
+      final circuit = await storedCircuit();
+      final component = circuit.components.single;
+      expect(
+        circuit.endpoints.keys,
+        unorderedEquals([component.fromId, component.toId]),
       );
     });
   });

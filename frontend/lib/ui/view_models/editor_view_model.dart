@@ -64,11 +64,11 @@ class EditorViewModel extends _$EditorViewModel {
   UuidValue get id => circuitId;
 
   Future<void> addComponent(BranchModel branch) async {
-    _undoableCommand(() async {
+    await _undoableCommand(() async {
       print("Adding component of type $branch");
-      final from = await _createEndpoint(Offset(50, 50));
-      final to = await _createEndpoint(Offset(50, 100));
       final circuit = await circuitModel;
+      final from = _addEndpoint(circuit, Offset(50, 50));
+      final to = _addEndpoint(circuit, Offset(50, 100));
       circuit.components.add(
         ComponentModel(
           id: circuit.nextComponentId(),
@@ -77,18 +77,21 @@ class EditorViewModel extends _$EditorViewModel {
           branch: branch,
         ),
       );
-      ref.read(circuitRepositoryProvider).saveCircuit(circuit).valueOrThrow();
+      await ref
+          .read(circuitRepositoryProvider)
+          .saveCircuit(circuit)
+          .valueOrThrow();
     });
   }
 
   Future<void> addWire() async {
-    _undoableCommand(() async {
+    await _undoableCommand(() async {
       // TODO: don't harcode this
       final from = Offset(50, 50);
       final to = Offset(50, 100);
       final circuit = await circuitModel;
-      final endpoint1 = await _createEndpoint(from);
-      final endpoint2 = await _createEndpoint(to);
+      final endpoint1 = _addEndpoint(circuit, from);
+      final endpoint2 = _addEndpoint(circuit, to);
       circuit.wires.add(
         WireModel(
           id: circuit.nextWireId(),
@@ -96,7 +99,7 @@ class EditorViewModel extends _$EditorViewModel {
           endpoint2Id: endpoint2.id,
         ),
       );
-      ref.read(circuitRepositoryProvider).saveCircuit(circuit);
+      await ref.read(circuitRepositoryProvider).saveCircuit(circuit);
     });
   }
 
@@ -139,20 +142,10 @@ class EditorViewModel extends _$EditorViewModel {
     ref.invalidate(circuitRepositoryProvider);
   }
 
-  Future<EndpointModel> _createEndpoint(Offset position) async {
-    final endpoint = EndpointModel(
-      pos: position,
-      id: (await circuitModel).nextEndpointId(),
-    );
-    await ref
-        .read(circuitRepositoryProvider)
-        .patchCircuit(
-          PatchCircuitModel(
-            id: id,
-            endpoints: Add(value: [(endpoint.id, endpoint)]),
-          ),
-        )
-        .valueOrThrow();
+  /// Adds a new endpoint at [position] to [circuit] and returns it
+  static EndpointModel _addEndpoint(CircuitModel circuit, Offset position) {
+    final endpoint = EndpointModel(pos: position, id: circuit.nextEndpointId());
+    circuit.endpoints[endpoint.id] = endpoint;
     return endpoint;
   }
 
